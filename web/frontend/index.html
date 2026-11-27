@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocScanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --surface-2: #f1f3f8;
+    --border: #e3e6ee;
+    --text: #1b1f2a;
+    --muted: #6b7280;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-soft: #eef2ff;
+    --success: #059669;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px rgba(16, 24, 40, .06);
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1117;
+      --surface: #171a23;
+      --surface-2: #1f2330;
+      --border: #2a2f3d;
+      --text: #e7e9ee;
+      --muted: #9aa1b0;
+      --primary: #818cf8;
+      --primary-hover: #a5b4fc;
+      --primary-soft: #1e1b4b;
+      --success: #34d399;
+      --danger: #f87171;
+      --danger-soft: #2a1515;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Be Vietnam Pro", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 16px 64px; }
+
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px; flex: none;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--primary), #06b6d4);
+    color: #fff;
+  }
+  h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; }
+  .sub { margin: 0; color: var(--muted); font-size: .95rem; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+  }
+
+  /* Vùng thả ảnh */
+  .drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; min-height: 200px; padding: 28px 16px; text-align: center;
+    border: 2px dashed var(--border); border-radius: 12px;
+    background: var(--surface-2); cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop:focus-visible, .drop.over {
+    border-color: var(--primary); background: var(--primary-soft); outline: none;
+  }
+  .drop svg { color: var(--primary); }
+  .drop strong { font-weight: 600; }
+  .drop .hint { color: var(--muted); font-size: .875rem; }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border); font-size: .875rem;
+  }
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Thanh điều khiển */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-top: 16px;
+  }
+  .seg {
+    display: inline-flex; padding: 4px; gap: 4px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    padding: 8px 14px; border-radius: 7px; font-size: .9rem; font-weight: 500;
+    color: var(--muted); cursor: pointer; transition: background .15s, color .15s;
+  }
+  .seg input:checked + label { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .seg input:focus-visible + label { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 22px; border: 0; border-radius: 10px;
+    font: inherit; font-weight: 600; font-size: .95rem; text-decoration: none;
+    cursor: pointer; transition: background .15s, transform .05s, opacity .15s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { filter: brightness(1.08); }
+  @media (prefers-color-scheme: dark) {
+    .btn-primary, .btn-success { color: #0f1117; }
+  }
+
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .alert {
+    margin-top: 16px; padding: 12px 14px; border-radius: 10px;
+    background: var(--danger-soft); color: var(--danger); font-size: .925rem;
+  }
+
+  /* Kết quả */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  figure { margin: 0; display: flex; flex-direction: column; }
+  figcaption {
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 600; margin-bottom: 12px;
+  }
+  .badge {
+    font-size: .75rem; font-weight: 500; padding: 2px 10px; border-radius: 999px;
+    background: var(--surface-2); color: var(--muted);
+  }
+  .frame {
+    flex: 1; display: grid; place-items: center; min-height: 260px;
+    background: var(--surface-2); border-radius: 10px; overflow: hidden;
+  }
+  .frame img { max-width: 100%; max-height: 70vh; display: block; }
+  .placeholder { color: var(--muted); font-size: .9rem; padding: 24px; text-align: center; }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <path d="M7 12h10"/>
+      </svg>
+    </div>
+    <div>
+      <h1>DocScanner</h1>
+      <p class="sub">Tải ảnh chụp tài liệu lên, nhận lại bản quét phẳng và sạch.</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả ảnh">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 16V4M7 9l5-5 5 5"/><path d="M20 16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3"/>
+      </svg>
+      <strong>Kéo thả ảnh vào đây hoặc bấm để chọn</strong>
+      <span class="hint">JPG, PNG · tối đa 20MB</span>
+      <span id="chip" class="file-chip" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+        <span id="fname"></span>
+      </span>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="Kiểu làm sạch">
+        <input type="radio" name="method" id="m1" value="normalize" checked><label for="m1">Giữ màu</label>
+        <input type="radio" name="method" id="m2" value="adaptive"><label for="m2">Đen trắng</label>
+      </div>
+      <div class="actions">
+        <button type="button" id="scan" class="btn btn-primary" disabled>
+          <span id="spin" class="spinner" hidden></span>
+          <span id="scanLabel">Scan</span>
+        </button>
+        <a id="download" class="btn btn-success" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+          Tải về
+        </a>
+      </div>
+    </div>
+    <div id="err" class="alert" role="alert" hidden></div>
+  </section>
+
+  <section id="results" class="grid" hidden>
+    <figure class="card">
+      <figcaption>Ảnh gốc <span id="inSize" class="badge"></span></figcaption>
+      <div class="frame"><img id="inImg" alt="Ảnh gốc"></div>
+    </figure>
+    <figure class="card">
+      <figcaption>Kết quả <span id="outSize" class="badge"></span></figcaption>
+      <div class="frame">
+        <img id="outImg" alt="Ảnh đã quét" hidden>
+        <div id="outPh" class="placeholder">Bấm <b>Scan</b> để xử lý ảnh</div>
+      </div>
+    </figure>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let file = null, inUrl = null, outUrl = null;
+
+const method = () => document.querySelector('input[name="method"]:checked').value;
+const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
+
+function showError(text) {
+  $("err").textContent = text;
+  $("err").hidden = !text;
+}
+
+function clearResult() {
+  if (outUrl) URL.revokeObjectURL(outUrl);
+  outUrl = null;
+  $("outImg").hidden = true;
+  $("outPh").hidden = false;
+  $("outSize").textContent = "";
+  $("download").hidden = true;
+}
+
+function setLoading(on) {
+  $("scan").disabled = on || !file;
+  $("spin").hidden = !on;
+  $("scanLabel").textContent = on ? "Đang xử lý..." : "Scan";
+  $("outPh").innerHTML = on ? "Đang dò góc và nắn phẳng..." : "Bấm <b>Scan</b> để xử lý ảnh";
+}
+
+function pick(f) {
+  if (!f) return;
+  if (!f.type.startsWith("image/")) { showError("File này không phải ảnh."); return; }
+  file = f;
+  showError("");
+  clearResult();
+  if (inUrl) URL.revokeObjectURL(inUrl);
+  inUrl = URL.createObjectURL(f);
+  $("inImg").src = inUrl;
+  $("inSize").textContent = fmtSize(f.size);
+  $("fname").textContent = f.name;
+  $("chip").hidden = false;
+  $("results").hidden = false;
+  $("scan").disabled = false;
+}
+
+// Chọn file
+const drop = $("drop");
+drop.addEventListener("click", () => $("file").click());
+drop.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); }
+});
+$("file").addEventListener("change", () => pick($("file").files[0]));
+
+// Kéo thả
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
+  e.preventDefault(); drop.classList.add("over");
+}));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
+  e.preventDefault(); drop.classList.remove("over");
+}));
+drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+
+document.querySelectorAll('input[name="method"]').forEach((r) => r.addEventListener("change", clearResult));
+
+// Scan
+$("scan").addEventListener("click", async () => {
+  if (!file) return;
+  clearResult();
+  showError("");
+  setLoading(true);
+  const body = new FormData();
+  body.append("file", file);
+  body.append("method", method());
+  try {
+    const res = await fetch("/api/scan", { method: "POST", body });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Lỗi máy chủ (${res.status})`);
+    }
+    const blob = await res.blob();
+    outUrl = URL.createObjectURL(blob);
+    $("outImg").src = outUrl;
+    $("outImg").hidden = false;
+    $("outPh").hidden = true;
+    $("outSize").textContent = fmtSize(blob.size);
+    $("download").href = outUrl;
+    $("download").download = file.name.replace(/\.[^.]+$/, "") + "_scan.jpg";
+    $("download").hidden = false;
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+});
+</script>
+</body>
+</html>
