@@ -1,6 +1,15 @@
 # DocScanner
 
-Biến ảnh chụp một tờ giấy bằng điện thoại thành bản scan: chỉ còn tờ giấy, nhìn thẳng từ trên xuống, nền trắng đều, chữ rõ, đủ sạch để đưa vào OCR.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/MAT3562E-20261-Nhom1-Project2/DocScanner/blob/main/DocScanner.ipynb)
+
+Biến ảnh chụp một tờ giấy bằng điện thoại thành bản scan: chỉ còn tờ giấy, nhìn thẳng từ trên xuống, đúng chiều đọc, nền trắng đều, chữ rõ, đủ sạch để đưa vào OCR.
+
+Dự án gồm:
+
+- pipeline xử lý ảnh trong `src/`, dùng trong Python bằng một lệnh `scan(...)`;
+- công cụ dòng lệnh quét cả thư mục ảnh ra PDF (`scripts/scan_folder.py`);
+- ứng dụng web quét tài liệu bằng camera điện thoại (`web/`);
+- các kịch bản thực nghiệm trên hai bộ dữ liệu (`scripts/`) và notebook `DocScanner.ipynb` chạy lại chúng, mở được trên Google Colab.
 
 Pipeline ghép trong `src/scan.py`:
 
@@ -22,15 +31,70 @@ Pipeline ghép trong `src/scan.py`:
    - và các cách để so sánh: Otsu, Sauvola, CLAHE, ảnh xám.
 5. **Kiểm tra ảnh ra** (`src/quality.py`): hồi quy logistic quyết định ảnh có tờ giấy hay không, phương sai Laplacian phát hiện ảnh mờ; mỗi ảnh nhận trạng thái `ok`, `warn` hoặc `reject`.
 
-`scripts/scan_folder.py` chạy cả pipeline trên một thư mục ảnh và gộp kết quả thành một file PDF.
+## Kết quả chính
+
+Trên tập test, chạy một lần sau khi đã chốt mọi tham số trên tập dev (chi tiết ở mục "Kịch bản thực nghiệm"):
+
+- **Dò góc**: 93.8% ảnh tự chụp và 87.5% ảnh SmartDoc đạt IoU >= 0.90 với nhãn, so với 43.8% và 41.7% của cách Canny + đường bao lớn nhất. Tỉ lệ đạt trên test bằng trên dev ở cả hai bộ dữ liệu.
+- **Kiểm tra ảnh ra**: ROC AUC 0.999; 98.4% ảnh không có giấy bị từ chối, 1.3% ảnh có giấy bị từ chối nhầm.
+
+Trên tập dev:
+
+- **Nắn phẳng**: sai số tỉ lệ A4 0.69% khi tính tỉ lệ theo Zhang & He, so với 4.31% khi lấy trung bình hai cạnh.
+- **Xoay chiều đọc**: HOG + SVM đúng 94.2% trên 112 ảnh x 4 hướng, Tesseract OSD 59.2%.
+- **OCR**: tỉ lệ lỗi ký tự của Tesseract giảm từ 55.9% trên ảnh chụp gốc xuống 11.3% sau khi nắn và làm sạch (19.4% khi dùng cả pipeline, góc từ bộ dò).
+
+## Cuối kỳ so với giữa kỳ
+
+Bản giữa kỳ có pipeline ba bước (dò góc, nắn phẳng, làm sạch), bộ dữ liệu tự chụp và một trang web tải ảnh lên. Bản cuối kỳ cải tiến bộ dò góc, thêm hai bước mới vào pipeline (xoay về chiều đọc, kiểm tra ảnh ra), thêm phương pháp đối chứng, bộ dữ liệu thứ hai, cách đánh giá bằng OCR và chạy tập test.
+
+| | Giữa kỳ | Cuối kỳ |
+|---|---|---|
+| Các bước của pipeline | dò góc, nắn phẳng, làm sạch | thêm tinh chỉnh góc dưới pixel, khớp khổ giấy, xoay về chiều đọc, kiểm tra ảnh ra |
+| Bộ dữ liệu | 160 ảnh tự chụp | thêm SmartDoc 2015: 2555 ảnh, 30 tờ, 5 nền |
+| Dò góc, tập dev tự chụp | đạt 92.9% (104/112), IoU trung bình 0.966 | đạt 93.8% (105/112), IoU trung bình 0.969 |
+| Phương pháp đối chứng cho dò góc | chưa có | Canny + đường bao lớn nhất (50.9%), Hough + 2 cặp đường thẳng (20.5%); thí nghiệm bỏ từng phần của bộ dò |
+| Thử độ bền | chưa có | 9 kiểu làm xấu ảnh x 4 mức, trên cả hai bộ dữ liệu |
+| Nắn phẳng | tỉ lệ theo Zhang & He, sai số A4 0.69% | giữ nguyên; thêm khớp về khổ giấy chuẩn và đo độ méo bằng ghép điểm ORB/SIFT + RANSAC |
+| Làm sạch | 2 cách (`normalize`, `adaptive`), so bằng mắt | 10 cách và chế độ `auto`, so bằng tỉ lệ lỗi ký tự của Tesseract: 55.9% trên ảnh chụp gốc, 11.3% sau khi nắn và làm sạch |
+| Xoay về chiều đọc | chưa có | HOG + SVM đúng 94.2% (Tesseract OSD 59.2%) |
+| Kiểm tra ảnh ra | chưa có | từ chối ảnh không có giấy (ROC AUC 0.999 trên tập test), cảnh báo ảnh mờ |
+| Tập test | chưa chạy | chạy một lần sau khi chốt tham số; tỉ lệ đạt của bộ dò bằng trên dev |
+| Công cụ dòng lệnh | chưa có | quét cả thư mục ảnh, gộp thành một PDF, ghi nhật ký và danh sách ảnh cần xem lại |
+| Ứng dụng web | một trang tải ảnh lên, API `POST /api/scan` | app quét trên điện thoại: chụp nhiều trang bằng camera, kéo chỉnh góc, đổi bộ lọc, xuất PDF/JPG/ZIP, lưu trong trình duyệt; thêm API `detect`, `warp`, `enhance` |
+| Kiểm thử tự động | 82 trường hợp | 137 trường hợp, thêm phần mới và các API web |
+| Notebook | chép mã vào từng ô | gọi thẳng `src/` và `scripts/`, chạy được trên Google Colab |
+
+Các sửa đổi trong phần mã đã có từ giữa kỳ:
+
+- **Dò góc** (`src/detect.py`): thêm hai luật vào cách chấm ứng viên. Phía trong của 4 cạnh phải cùng sắc màu, cạnh nào lệch hẳn thì bị hạ điểm vì nhiều khả năng là mép bàn. Phần nới ra theo luật đường bao ngoài phải sáng ít nhất 60% so với giữa tờ giấy, để không nới ra mặt bàn tối. Ảnh D32_S4, trước đây lấy mép bàn làm cạnh giấy (IoU 0.659), nay đạt IoU 0.98.
+- **Chấm điểm** (`scripts/eval.py`): IoU giữa hai tứ giác tính bằng phép cắt đa giác Sutherland–Hodgman thay cho `cv2.intersectConvexConvex`, vì hàm này cho kết quả sai khi hai tứ giác có cạnh trùng nhau. Các số đã báo không đổi.
+- **Nắn phẳng** (`src/warp.py`): thêm tham số `ratio` để nắn theo tỉ lệ của khổ giấy chuẩn.
+- **Làm sạch** (`src/enhance.py`): `normalize` giữ nguyên; thêm Otsu, Sauvola, CLAHE, ảnh xám đã khử nền, các cách kết hợp, xoá đốm nhỏ và chế độ `auto`.
+- **Pipeline** (`src/scan.py`): thêm các tuỳ chọn `orient`, `snap`, `paper` và `dpi`, `check`; tinh chỉnh dưới pixel bật mặc định.
+- **Công cụ gán nhãn** (`scripts/annotate.py`): thêm gán chiều đọc và cửa sổ xem trước ảnh đã nắn.
 
 ## Thành viên
 
-| Thành viên | Mã sinh viên | Phần việc | Code và tài liệu của phần |
+| Thành viên | Mã sinh viên | Đợt 1 (giữa kỳ) | Đợt 2 (cuối kỳ) |
 |---|---|---|---|
-| Phạm Minh Cương (nhóm trưởng) | 23001840 | Làm sạch ảnh | `src/enhance.py`, `scripts/enhance_all.py`, `tests/test_enhance.py`, `docs/enhance.md` |
-| Nguyễn Mai Hoàng Anh | 23001824 | Nắn phẳng | `src/warp.py`, `scripts/warp_all.py`, `tests/test_warp.py`, `docs/warp.md` |
-| Doãn Sơn Hoàng | 22001584 | Dò góc | `src/detect.py`, `tests/test_detect.py`, `docs/detect.md` |
+| Phạm Minh Cương (nhóm trưởng) | 23001840 | Chuẩn bị dữ liệu; khối làm sạch ảnh, so sánh hai cách làm sạch | Bộ dữ liệu SmartDoc 2015, văn bản chuẩn cho OCR; các cách làm sạch mới và chế độ `auto`; đo bằng OCR; kiểm tra ảnh ra; quét cả thư mục ra PDF |
+| Nguyễn Mai Hoàng Anh | 23001824 | Khối nắn phẳng, đánh giá độ méo tỉ lệ; ứng dụng web | Tinh chỉnh góc dưới pixel; khớp khổ giấy; đo chất lượng nắn bằng ghép điểm ORB/SIFT; xoay về chiều đọc; ứng dụng web quét tài liệu |
+| Doãn Sơn Hoàng | 22001584 | Khối dò góc; công cụ gán nhãn, chia tập và chấm điểm | Cải tiến bộ dò góc; hai phương pháp đối chứng và thí nghiệm bỏ từng phần; thử độ bền; nhãn chiều đọc; đánh giá trên tập test |
+
+Code và tài liệu, đợt 1 (giữa kỳ):
+
+- **Phạm Minh Cương**: `src/enhance.py` (`normalize`, `adaptive`), `scripts/enhance_all.py`, `scripts/download_data.py`, `tests/test_enhance.py`, `tests/test_download_data.py`, `docs/enhance.md`, `docs/du-lieu.md`.
+- **Nguyễn Mai Hoàng Anh**: `src/warp.py`, `scripts/warp_all.py`, `web/` (trang tải ảnh lên), `Dockerfile`, `tests/test_warp.py`, `docs/warp.md`.
+- **Doãn Sơn Hoàng**: `src/detect.py`, `scripts/annotate.py`, `scripts/make_split.py`, `scripts/run_all.py`, `scripts/eval.py`, `tests/test_detect.py`, `docs/detect.md`.
+- **Chung**: `src/scan.py`, `README.md`.
+
+Code và tài liệu, đợt 2 (cuối kỳ):
+
+- **Phạm Minh Cương**: `scripts/download_smartdoc.py`, `src/enhance.py` (các cách mới, `auto`), `scripts/ocr_eval.py`, `scripts/tess.py`, `labels/ocr_reference.json`, `src/quality.py`, `scripts/train_quality.py`, `scripts/scan_folder.py`, `docs/kiem-tra.md`.
+- **Nguyễn Mai Hoàng Anh**: `src/subpix.py`, `scripts/refine_eval.py`, `src/papersize.py`, `scripts/papersize_eval.py`, `scripts/warp_quality.py`, `src/orient.py`, `scripts/train_orient.py`, `scripts/orient_eval.py`, `web/` (ứng dụng quét), `tests/test_web.py`.
+- **Doãn Sơn Hoàng**: `src/detect.py` (hai luật mới), `src/baselines.py`, `scripts/compare_detectors.py`, `scripts/robustness.py`, `scripts/eval.py` (cách tính IoU), `scripts/annotate.py` (gán chiều đọc), `labels/orientation_selfcap.json`.
+- **Chung**: `src/scan.py`, `scripts/common.py`, `tests/test_extras.py`, `DocScanner.ipynb`, `docs/`, `README.md`.
 
 ## Cài đặt
 
@@ -182,14 +246,24 @@ Chi tiết trong `web/README.md`.
 - xoay chiều đọc, các cách làm sạch và CER của Tesseract;
 - ba trạng thái của bước kiểm tra, cả pipeline và quét cả thư mục ra PDF, kiểm thử tự động.
 
-Các thực nghiệm gọi đúng các kịch bản trong `scripts/`, nên số in ra là của mã nguồn đang có. Notebook không chạy tập test; mục cuối ghi lại kết quả của lần chạy test duy nhất.
+Các thực nghiệm gọi đúng các kịch bản trong `scripts/`, nên số in ra là của mã nguồn đang có. Notebook không chạy tập test; mục cuối ghi lại kết quả của lần chạy test duy nhất. Bản trong repo đã có sẵn kết quả của một lần chạy đủ, xem được ngay trên GitHub.
+
+**Chạy trên máy**, từ thư mục gốc của repo:
 
 ```bash
 pip install matplotlib notebook
 jupyter notebook DocScanner.ipynb
 ```
 
-Mở từ thư mục gốc của repo, hoặc trên Google Colab (ô cài đặt tự tải repo từ GitHub về). Chạy đủ (`QUICK = False`) mất khoảng 40 phút trên CPU 6 nhân và cho đúng các số ở mục "Kịch bản thực nghiệm". Trên Colab notebook tự bật `QUICK = True`: các thực nghiệm nặng (bỏ từng phần, thử độ bền, SmartDoc, ghép điểm, OCR) chỉ chạy trên một phần tập dev, nên số lệch đôi chút. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc. Phần đo OCR tự bỏ qua nếu máy không có Tesseract (trên Colab: `!apt-get -qq install tesseract-ocr`).
+Chạy đủ (`QUICK = False`, mặc định trên máy) mất khoảng 40 phút trên CPU 6 nhân và cho đúng các số ở mục "Kịch bản thực nghiệm".
+
+**Chạy trên Google Colab**:
+
+1. Mở notebook bằng nút "Open In Colab" ở đầu trang.
+2. Muốn đo OCR thì bỏ dấu `#` trước dòng `!apt-get -qq install tesseract-ocr` ở ô code đầu tiên (mục 0); không có Tesseract thì phần OCR tự bỏ qua.
+3. Chọn Runtime > Run all. Ô cài đặt tự tải repo từ GitHub về; mục 1 tải bộ dữ liệu tự chụp từ Hugging Face Hub và SmartDoc 2015 từ bản phát hành của tác giả trên GitHub.
+
+Trên Colab notebook tự bật `QUICK = True`: các thực nghiệm nặng (bỏ từng phần, thử độ bền, SmartDoc, ghép điểm, OCR) chỉ chạy trên một phần tập dev, nên số lệch đôi chút so với các bảng trong README. Chế độ này mất khoảng 7 phút trên CPU 6 nhân; Colab chỉ có 2 CPU nên lâu hơn nhiều. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc (khoảng 1.4 GB tải về).
 
 ## Tổ chức thư mục
 
