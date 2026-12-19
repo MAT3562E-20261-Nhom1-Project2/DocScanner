@@ -1,5 +1,7 @@
 numpy
 opencv-python
+pillow
+scikit-learn
 pytest
 flask
 huggingface_hub

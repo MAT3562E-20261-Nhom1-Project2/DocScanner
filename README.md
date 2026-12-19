@@ -2,7 +2,7 @@
 
 Biến ảnh chụp một tờ giấy bằng điện thoại thành bản scan: chỉ còn tờ giấy, nhìn thẳng từ trên xuống, nền trắng đều, chữ rõ, đủ sạch để đưa vào OCR.
 
-Pipeline có 3 bước, ghép trong `src/scan.py`:
+Pipeline ghép trong `src/scan.py`:
 
 1. **Dò 4 góc** tờ giấy (`src/detect.py`).
    - Ảnh được thu nhỏ còn cạnh dài 640 px và lọc trung vị.
@@ -10,12 +10,19 @@ Pipeline có 3 bước, ghép trong `src/scan.py`:
      - vùng: ngưỡng Otsu trên các kênh tính từ không gian màu Lab, làm sạch bằng phép mở và đóng;
      - đường bao: Canny trên ảnh xám và trên độ đậm màu;
      - đoạn thẳng: nhóm các điểm có cùng hướng gradient Sobel, rồi dùng RANSAC.
-   - Mỗi ứng viên được chấm điểm theo độ mạnh của mép dọc từng cạnh và độ khác màu hai bên cạnh.
+   - Mỗi ứng viên được chấm điểm theo độ mạnh của mép dọc từng cạnh, độ khác màu hai bên cạnh và độ đồng màu của phía trong các cạnh.
    - 6 ứng viên tốt nhất được khớp lại từng cạnh bằng RANSAC và bình phương nhỏ nhất.
-2. **Nắn phẳng** (`src/warp.py`): biến đổi phối cảnh từ 4 góc, nội suy bậc ba. Kích thước ảnh ra theo tỉ lệ rộng/cao thật của tờ giấy, khôi phục bằng phương pháp của Zhang & He với tiêu cự mặc định 0.75 lần cạnh dài ảnh.
-3. **Làm sạch** (`src/enhance.py`), hai chế độ:
+   - Tuỳ chọn: khớp lại cạnh ở độ phân giải gốc với độ chính xác dưới pixel (`src/subpix.py`).
+2. **Nắn phẳng** (`src/warp.py`): biến đổi phối cảnh từ 4 góc, nội suy bậc ba. Kích thước ảnh ra theo tỉ lệ rộng/cao thật của tờ giấy, khôi phục bằng phương pháp của Zhang & He với tiêu cự mặc định 0.75 lần cạnh dài ảnh. Tuỳ chọn khớp tỉ lệ về khổ giấy chuẩn (`src/papersize.py`).
+3. **Xoay về chiều đọc** (`src/orient.py`): hồ sơ chiếu cho biết dòng chữ ngang hay dọc, HOG + SVM tuyến tính cho biết chữ xuôi hay ngược.
+4. **Làm sạch** (`src/enhance.py`):
    - `normalize` (mặc định): ước lượng nền bằng phép đóng và lọc Gauss, chia ảnh cho nền để khử bóng và ám màu, giữ màu;
-   - `adaptive`: ngưỡng Gauss cục bộ, ra ảnh đen trắng.
+   - `adaptive`: ngưỡng Gauss cục bộ, ra ảnh đen trắng;
+   - `auto`: giữ màu nếu trang có mực màu hoặc hình in, không thì ra ảnh xám đã khử nền;
+   - và các cách để so sánh: Otsu, Sauvola, CLAHE, ảnh xám.
+5. **Kiểm tra ảnh ra** (`src/quality.py`): hồi quy logistic quyết định ảnh có tờ giấy hay không, phương sai Laplacian phát hiện ảnh mờ; mỗi ảnh nhận trạng thái `ok`, `warn` hoặc `reject`.
+
+`scripts/scan_folder.py` chạy cả pipeline trên một thư mục ảnh và gộp kết quả thành một file PDF.
 
 ## Thành viên
 
@@ -35,7 +42,9 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-`requirements.txt` gồm numpy, opencv-python, flask, pytest và huggingface_hub (để tải bộ dữ liệu).
+`requirements.txt` gồm numpy, opencv-python, pillow (ghi PDF), scikit-learn (huấn luyện bộ phân loại), flask, pytest và huggingface_hub (tải bộ dữ liệu).
+
+Đo OCR (`scripts/ocr_eval.py`) cần thêm Tesseract cài riêng (Windows: `winget install UB-Mannheim.TesseractOCR`; Ubuntu, Colab: `apt-get install tesseract-ocr`). Dữ liệu ngôn ngữ eng, vie, osd tự tải về `outputs/tessdata` ở lần dùng đầu, xem `scripts/tess.py`.
 
 ## Tải dữ liệu
 
@@ -51,7 +60,7 @@ python scripts/download_data.py
 
 Bộ dữ liệu được chia thành `dev 112 ảnh, test 48 ảnh, tổng 160 ảnh`.
 
-Cách tải bộ dữ liệu với thư viện `datasets`:
+Cũng có thể đọc thẳng bằng thư viện `datasets` (cài riêng, `pip install datasets`):
 
 ```python
 from datasets import load_dataset
@@ -71,6 +80,16 @@ Bộ dữ liệu gồm 40 tờ thuộc 4 nhóm (viết tay, hoá đơn, trang s�
 
 Tập dev có 28 tờ (112 ảnh), tập test có 12 tờ (48 ảnh). Mô tả chi tiết và định dạng nhãn trong `docs/du-lieu.md`.
 
+### SmartDoc 2015
+
+Để có tập đánh giá lớn hơn và nền khó hơn, dự án dùng thêm bộ dữ liệu công khai SmartDoc 2015 - Challenge 1 (Burie et al., ICDAR 2015, CC BY 4.0): 30 tờ A4 in quay video trên 5 nền, nhãn 4 góc cho từng khung hình. Lấy 1 trong 10 khung hình, được 2555 ảnh 1920 x 1080; chia theo tài liệu: dev 24 tờ (2042 ảnh), test 6 tờ (513 ảnh).
+
+```bash
+python scripts/download_smartdoc.py        # dựng data/smartdoc/ (khoảng 1.4 GB tải về)
+```
+
+Các script đánh giá nhận `--data selfcap` (mặc định) hoặc `--data smartdoc`. Chi tiết trong `docs/du-lieu.md`.
+
 ## Chạy dự án
 
 Chạy từ thư mục gốc của repo.
@@ -84,40 +103,66 @@ if out["corners"] is None:
     print("Không thấy tờ giấy")
 else:
     cv2.imwrite("scan.jpg", out["enhanced"])   # out["warped"] là ảnh đã nắn, chưa làm sạch
+
+# Đủ các bước: xoay chiều đọc, khớp khổ A4 ở 300 dpi, kiểm tra ảnh ra
+out = scan(cv2.imread("anh.jpg"), method="auto", orient=True, paper="A4", dpi=300, check=True)
+out["rotation"], out["paper"], out["check"]["status"], out["check"]["reasons"]
 ```
+
+Mặc định `scan` chạy dò (kèm khớp lại cạnh ở độ phân giải gốc, tắt bằng `subpix=False`), nắn, làm sạch. Các bước thêm bật bằng tham số: `orient`, `snap` (khớp tỉ lệ khổ giấy), `paper` và `dpi`, `check`.
 
 Hoặc có thể gọi riêng từng bước:
 
 ```python
 from src.detect import detect
 from src.warp import warp
+from src.orient import orientation, rotate
 from src.enhance import enhance
+from src.quality import check
 
 corners = detect(bgr)                       # (4, 2): trên-trái, trên-phải, dưới-phải, dưới-trái; None nếu không thấy
 flat = warp(bgr, corners)                   # tỉ lệ thật theo Zhang & He; method="naive" để so sánh
+flat = rotate(flat, orientation(flat))      # xoay về chiều đọc
 clean = enhance(flat)                       # "normalize": ảnh màu cùng kích thước, đã khử bóng
 binary = enhance(flat, method="adaptive")   # ảnh một kênh, chỉ 0 và 255
 ```
 
 - `detect` nhận ảnh BGR, ảnh xám hoặc ảnh 4 kênh. Toạ độ tính theo ảnh gốc và có thể âm hoặc vượt khung khi tờ giấy bị cắt mất góc.
-- `detect` chỉ trả về `None` khi không dựng được tứ giác hợp lệ nào. Ảnh không có tờ giấy vẫn có thể nhận về một tứ giác.
-- `warp` chưa xoay ảnh về chiều đọc: giấy nằm ngang thì ảnh ra nằm ngang.
+- `detect` chỉ trả về `None` khi không dựng được tứ giác hợp lệ nào. Ảnh không có tờ giấy vẫn có thể nhận về một tứ giác; bước kiểm tra (`check=True`) mới quyết định có từ chối hay không.
+
+### Quét cả thư mục
+
+```bash
+python scripts/scan_folder.py anh/ --out ket_qua/ --method auto --paper A4 --pdf tai_lieu.pdf --workers 4
+```
+
+Mỗi ảnh ra một file PNG (giữ cấu trúc thư mục con), kèm `log.csv` (trạng thái, lý do, góc, góc xoay, thời gian), `can_xem_lai.txt` (ảnh cảnh báo hoặc bị từ chối) và một PDF nhiều trang. Chi tiết trong `docs/kiem-tra.md`.
 
 ### Web
 
 ```bash
-python web/backend/app.py                   # rồi mở http://localhost:5000
+python web/backend/app.py                          # rồi mở http://localhost:5000
+python web/backend/app.py --host 0.0.0.0 --https   # mở từ điện thoại cùng mạng (cần gói cryptography)
 ```
 
-Trang web cho chọn hoặc kéo thả ảnh JPG, PNG (tối đa 20 MB), chọn **Giữ màu** (`normalize`) hoặc **Đen trắng** (`adaptive`), bấm **Scan**, xem ảnh gốc cạnh kết quả và bấm **Tải về**.
+Ứng dụng web dùng như một app quét tài liệu trên điện thoại hoặc máy tính:
 
-API: `POST /api/scan` với form `file` (ảnh) và `method`, trả về ảnh JPEG. Lỗi trả về JSON `{"error": ...}`:
+- chụp liên tiếp nhiều trang bằng camera trong trang (khung giấy được dò và vẽ trực tiếp trên hình camera, có chế độ tự chụp khi khung đứng yên), hoặc chọn một hay nhiều ảnh có sẵn, kéo thả, dán ảnh;
+- mỗi trang tự được dò góc, nắn phẳng, xoay về chiều đọc, làm sạch; trang có cảnh báo của bước kiểm tra (không nhận ra tờ giấy, góc ngoài khung, ảnh mờ) được đánh dấu;
+- chỉnh từng trang: kéo 4 góc hoặc 4 cạnh có kính lúp, xoay, đổi bộ lọc (Tự động, Gốc, Màu, Xám, Đen trắng), xoá có hoàn tác, kéo để đổi thứ tự trang;
+- xuất PDF nhiều trang (khổ theo ảnh, A4 hoặc Letter), ảnh JPG hoặc ZIP, chia sẻ sang ứng dụng khác;
+- tài liệu lưu trong trình duyệt (IndexedDB), mở lại trang vẫn còn.
 
-- 400: thiếu file, file không đọc được, hoặc `method` sai;
-- 413: ảnh quá 20 MB;
-- 422: không tìm thấy tờ giấy.
+Trình duyệt chỉ cho dùng camera trên `localhost` hoặc HTTPS; mở qua `http://` từ máy khác thì nút chụp mở ứng dụng camera của điện thoại.
 
-Hoặc bằng Docker, image chạy gunicorn với 2 worker:
+API (ảnh gửi trong trường form `file`, tối đa 20 MB; lỗi trả JSON `{"error": ...}` với mã 400, 413 hoặc 422):
+
+- `POST /api/detect`: 4 góc tờ giấy và kết quả bước kiểm tra, dạng JSON;
+- `POST /api/warp`: nắn theo `corners` gửi kèm (hoặc tự dò), xoay chiều đọc, trả ảnh đã nắn;
+- `POST /api/enhance`: làm sạch ảnh đã nắn theo `method`;
+- `POST /api/scan`: cả pipeline trong một lần gọi.
+
+Hoặc bằng Docker, image chạy gunicorn với 2 worker, mỗi worker 4 luồng:
 
 ```bash
 docker build -t docscanner .
@@ -126,33 +171,74 @@ docker run --rm -p 5000:5000 docscanner
 
 Chi tiết trong `web/README.md`.
 
+## Notebook
+
+`DocScanner.ipynb` đi qua từng khối của pipeline, mỗi khối gồm hình minh hoạ trên vài ảnh rồi chạy lại thực nghiệm trên tập dev của hai bộ dữ liệu:
+
+- tải dữ liệu, thống kê và ảnh mẫu;
+- các nguồn ứng viên của bộ dò, so với hai phương pháp đối chứng, bỏ từng phần, các ảnh chưa đạt;
+- tinh chỉnh góc dưới pixel, thử độ bền (biểu đồ 9 kiểu làm xấu);
+- nắn naive và Zhang & He, khớp khổ giấy, đo chất lượng nắn bằng ghép điểm ORB/SIFT;
+- xoay chiều đọc, các cách làm sạch và CER của Tesseract;
+- ba trạng thái của bước kiểm tra, cả pipeline và quét cả thư mục ra PDF, kiểm thử tự động.
+
+Các thực nghiệm gọi đúng các kịch bản trong `scripts/`, nên số in ra là của mã nguồn đang có. Notebook không chạy tập test; mục cuối ghi lại kết quả của lần chạy test duy nhất.
+
+```bash
+pip install matplotlib notebook
+jupyter notebook DocScanner.ipynb
+```
+
+Mở từ thư mục gốc của repo, hoặc trên Google Colab (ô cài đặt tự tải repo từ GitHub về). Chạy đủ (`QUICK = False`) mất khoảng 40 phút trên CPU 6 nhân và cho đúng các số ở mục "Kịch bản thực nghiệm". Trên Colab notebook tự bật `QUICK = True`: các thực nghiệm nặng (bỏ từng phần, thử độ bền, SmartDoc, ghép điểm, OCR) chỉ chạy trên một phần tập dev, nên số lệch đôi chút. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc. Phần đo OCR tự bỏ qua nếu máy không có Tesseract (trên Colab: `!apt-get -qq install tesseract-ocr`).
+
 ## Tổ chức thư mục
 
 ```
 docscanner/
 ├── src/                       pipeline
 │   ├── detect.py              dò 4 góc
+│   ├── subpix.py              tinh chỉnh góc ở độ phân giải gốc
+│   ├── baselines.py           hai bộ dò đối chứng: Canny + đường bao, Hough
 │   ├── warp.py                nắn phẳng
+│   ├── papersize.py           khớp tỉ lệ về khổ giấy chuẩn
+│   ├── orient.py              xoay về chiều đọc (+ orient_hog.npz: trọng số SVM)
 │   ├── enhance.py             làm sạch
-│   └── scan.py                ghép 3 bước
+│   ├── quality.py             kiểm tra ảnh ra (+ quality_model.json: hệ số và ngưỡng)
+│   └── scan.py                ghép các bước
 ├── scripts/                   công cụ chạy tay
+│   ├── scan_folder.py         quét cả thư mục ảnh, gộp PDF
 │   ├── run_all.py             chạy một bộ dò trên cả tập, ghi json dự đoán
 │   ├── eval.py                chấm dự đoán so với nhãn
+│   ├── compare_detectors.py   so các bộ dò và thí nghiệm bỏ từng phần, trên cả hai bộ dữ liệu
+│   ├── refine_eval.py         so các cách tinh chỉnh góc
+│   ├── robustness.py          thử độ bền khi ảnh bị nhiễu, mờ, tối, nén, thu nhỏ, xoay
 │   ├── warp_all.py            nắn cả tập, đo sai số tỉ lệ
-│   ├── enhance_all.py         so sánh hai cách làm sạch
-│   ├── download_data.py       tải bộ dữ liệu từ Hugging Face, dựng data/
+│   ├── warp_quality.py        đo chất lượng ảnh nắn bằng ghép điểm ORB/SIFT + RANSAC
+│   ├── papersize_eval.py      chọn ngưỡng khớp khổ giấy
+│   ├── train_orient.py        huấn luyện HOG + SVM cho chiều đọc
+│   ├── orient_eval.py         đánh giá xoay chiều đọc, so với Tesseract
+│   ├── enhance_all.py         so sánh các cách làm sạch bằng mắt và thời gian
+│   ├── ocr_eval.py            đo CER/WER của Tesseract trước và sau khi quét
+│   ├── tess.py                gọi Tesseract, tính khoảng cách Levenshtein
+│   ├── train_quality.py       huấn luyện và đánh giá bước kiểm tra ảnh ra
+│   ├── common.py              hàm dùng chung: đọc tập dữ liệu, thước đo, chạy song song
+│   ├── download_data.py       tải bộ dữ liệu tự chụp từ Hugging Face, dựng data/
+│   ├── download_smartdoc.py   tải SmartDoc 2015, dựng data/smartdoc/
 │   ├── make_split.py          chia dev/test theo tài liệu
-│   └── annotate.py            gán nhãn 4 góc bằng tay (cửa sổ OpenCV)
-├── tests/                     test_detect.py, test_warp.py, test_enhance.py, test_download_data.py
+│   └── annotate.py            gán nhãn 4 góc và chiều đọc bằng tay (cửa sổ OpenCV)
+├── labels/                    nhãn thêm của nhóm: chiều đọc, văn bản chuẩn cho OCR
+├── tests/                     test_detect.py, test_warp.py, test_enhance.py, test_extras.py, test_web.py, test_download_data.py
 ├── web/
-│   ├── backend/app.py         Flask: GET / và POST /api/scan
-│   ├── frontend/index.html    một trang HTML + JS, không cần build
+│   ├── backend/app.py         Flask: trang web và các API detect, warp, enhance, scan
+│   ├── frontend/              ứng dụng web: HTML, CSS, JS module thuần, không cần build
 │   └── README.md
-├── data/                      do scripts/download_data.py tạo, không commit
+├── data/                      do scripts/download_*.py tạo, không commit
 │   ├── raw/<nhom>/D<id>_S<muc>.jpg           ảnh
 │   ├── annotations/<nhom>/D<id>_S<muc>.json  nhãn 4 góc gán tay
-│   └── split.json                            chia dev/test, seed 67
+│   ├── split.json                            chia dev/test, seed 67
+│   └── smartdoc/                             SmartDoc 2015, cùng bố cục, thêm models/ (ảnh gốc tài liệu)
 ├── docs/                      tài liệu từng phần
+├── DocScanner.ipynb           notebook: minh hoạ từng bước, chạy lại các thực nghiệm trên tập dev
 ├── outputs/                   kết quả các kịch bản thực nghiệm, không commit
 ├── Dockerfile                 image cho ứng dụng web
 └── requirements.txt
@@ -162,120 +248,189 @@ Ví dụ: `data/raw/receipts/D11_S3.jpg` là tờ hoá đơn D11 chụp ở mứ
 
 ## Kịch bản thực nghiệm
 
-Mọi kịch bản chạy trên tập dev (112 ảnh) và ghi kết quả vào `outputs/`. Các số dưới đây đo trên CPU AMD Ryzen 5 5625U.
+Mọi so sánh và mọi tham số được chọn trên tập dev của hai bộ dữ liệu (112 ảnh tự chụp, 2042 ảnh SmartDoc). Tập test chỉ chạy một lần ở cuối (mục "Tập test"). Kết quả ghi vào `outputs/`. Thời gian đo trên CPU AMD Ryzen 5 5625U.
 
 ### 1. Dò góc
 
-Chạy bộ dò trên từng ảnh rồi so tứ giác dự đoán với nhãn. Một ảnh **đạt** khi IoU >= 0.90.
+Một ảnh **đạt** khi IoU với nhãn >= 0.90. Lỗi góc tính theo phần trăm đường chéo ảnh. JI là chỉ số Jaccard theo cách chấm của SmartDoc.
 
 ```bash
-python scripts/run_all.py --detector src.detect:detect --out outputs/preds/<ten>
-python scripts/eval.py outputs/preds/<ten> --split dev          # thêm --csv <file> để ghi từng ảnh
+python scripts/compare_detectors.py --data selfcap --ablation
+python scripts/compare_detectors.py --data smartdoc --ablation
 ```
 
-- `run_all.py` ghi `outputs/preds/<ten>/<nhom>/<anh>.json`: 4 góc và thời gian xử lý. Bộ dò nào có chữ ký `detect(bgr)` cũng dùng được, chỉ cần đổi `--detector`.
-- `eval.py` in IoU, lỗi góc tính theo phần trăm đường chéo ảnh, tỉ lệ đạt và thời gian, tách theo nhóm tài liệu và theo mức khó, kèm 10 ảnh tệ nhất.
+| phương pháp | tự chụp: đạt | IoU tb | lỗi góc | SmartDoc: đạt | IoU tb | JI |
+|---|---:|---:|---:|---:|---:|---:|
+| Canny + đường bao lớn nhất | 50.9% | 0.704 | 7.00% | 50.7% | 0.639 | 0.634 |
+| Hough + 2 cặp đường thẳng | 20.5% | 0.448 | 14.55% | 25.3% | 0.321 | 0.318 |
+| **bộ dò của dự án** | **93.8%** | **0.969** | **0.67%** | **87.5%** | **0.932** | **0.933** |
+| bộ dò + tinh chỉnh dưới pixel | 93.8% | 0.969 | 0.68% | 87.5% | 0.936 | 0.937 |
 
-| | |
-|---|---|
-| đạt (IoU >= 0.90) | 92.9% (104/112) |
-| IoU trung bình / trung vị | 0.966 / 0.981 |
-| lỗi góc trung bình | 0.71% đường chéo |
-| IoU thấp nhất | 0.659 |
-| thời gian | trung bình 325 ms và 358 ms/ảnh ở hai lần chạy, chậm nhất 622–892 ms |
+| bộ dò của dự án | S1 | S2 | S3 | S4 | viết tay | A4 in | hoá đơn | trang sách |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| tự chụp, đạt | 92.9% | 96.4% | 96.4% | 89.3% | 96.4% | 96.4% | 100.0% | 82.1% |
 
-| mức | S1 | S2 | S3 | S4 |
-|---|---|---|---|---|
-| đạt | 92.9% | 96.4% | 96.4% | 85.7% |
+| bộ dò của dự án | nền 1 | nền 2 | nền 3 | nền 4 (trắng trên trắng) | nền 5 (bàn bừa bộn) |
+|---|---:|---:|---:|---:|---:|
+| SmartDoc, đạt | 100.0% | 99.8% | 100.0% | 85.0% | 6.0% |
 
-| nhóm | viết tay | A4 in | hoá đơn | trang sách |
-|---|---|---|---|---|
-| đạt | 96.4% | 92.9% | 100.0% | 82.1% |
+Thí nghiệm bỏ từng phần của bộ dò (nguồn ứng viên, khớp lại cạnh, luật đường bao ngoài, các thành phần của điểm) và so ba cách tinh chỉnh góc (khớp cạnh, `cornerSubPix`, Harris) trong `docs/detect.md`. Thời gian khi chạy một tiến trình: bộ dò của dự án trung bình 289 ms/ảnh trên ảnh tự chụp và 224 ms/ảnh trên SmartDoc (tinh chỉnh dưới pixel thêm khoảng 6 ms), Canny + đường bao 3 ms, Hough 8-10 ms.
 
-### 2. Nắn phẳng
+### 2. Thử độ bền
 
-So hai cách tính kích thước ảnh ra: tỉ lệ thật theo Zhang & He và lấy trung bình hai cạnh đối diện. Mỗi cách được thử với hai nguồn góc: góc nhãn, để đo riêng bước nắn và góc bộ dò, để đo cả pipeline.
+```bash
+python scripts/robustness.py                              # tự chụp
+python scripts/robustness.py --data smartdoc --every 20   # SmartDoc
+```
+
+Mỗi ảnh dev bị làm xấu theo 9 kiểu (nhiễu Gauss, muối tiêu, Poisson; mờ Gauss, mờ chuyển động; nén JPEG; tối đi; thu nhỏ; xoay), mỗi kiểu 4 mức. Tỉ lệ đạt trên ảnh tự chụp ở mức nặng nhất:
+
+| | ảnh gốc | Gauss σ=50 | muối tiêu 10% | mờ σ=1% | mờ chuyển động 6% | JPEG q=5 | gamma 4 | 320 px | xoay 45° |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Canny + đường bao | 50.9% | 36.6% | 25.0% | 0.0% | 0.0% | 32.1% | 45.5% | 45.5% | 19.6% |
+| Hough | 20.5% | 17.0% | 18.8% | 0.0% | 0.0% | 19.6% | 36.6% | 38.4% | 9.8% |
+| bộ dò của dự án | 93.8% | 79.5% | 89.3% | 76.8% | 62.5% | 79.5% | 77.7% | 92.0% | 86.6% |
+
+Trên SmartDoc (103 ảnh) bộ dò của dự án giảm mạnh hơn khi mờ, vì tờ giấy nhỏ trong khung: mờ chuyển động 6% còn 15.5%, mờ Gauss 1% còn 35.0%; nén JPEG, thu nhỏ và xoay gần như không ảnh hưởng. Bảng đủ các mức trong `docs/detect.md`.
+
+### 3. Nắn phẳng, khổ giấy, chiều đọc
 
 ```bash
 python scripts/warp_all.py                                      # góc nhãn
-python scripts/warp_all.py --corners outputs/preds/<ten>        # góc bộ dò
+python scripts/warp_all.py --corners outputs/compare/selfcap_dev/detect --out outputs/scans_det
+python scripts/warp_quality.py                                  # ghép điểm ORB/SIFT + RANSAC
+python scripts/papersize_eval.py
+python scripts/train_orient.py && python scripts/orient_eval.py
 ```
 
-Có hai thước đo:
-
-- sai số tỉ lệ trên nhóm A4 in, so với tỉ lệ thật √2 = 1.414;
-- hệ số biến thiên (CV) của tỉ lệ giữa các ảnh cùng một tờ, tính trên cả 4 nhóm.
-
-Ảnh đã nắn ghi vào `outputs/scans/`. Thêm `--csv <file>` để ghi tỉ lệ từng ảnh.
+Sai số tỉ lệ A4 (tỉ lệ thật √2) trên nhóm A4 in, và hệ số biến thiên (CV) của tỉ lệ giữa các ảnh cùng một tờ:
 
 | góc dùng để nắn | cách tính | sai số A4 trung bình | ở S2 (nghiêng mạnh) | CV trong tài liệu |
 |---|---|---|---|---|
 | nhãn | trung bình hai cạnh | 4.31% | 13.7% | 5.17% |
 | nhãn | **Zhang & He** | **0.69%** | **0.7%** | **2.11%** |
-| bộ dò | trung bình hai cạnh | 5.50% | 13.6% | 5.86% |
-| bộ dò | **Zhang & He** | **1.95%** (trung vị 0.49%) | **1.1%** | **3.39%** |
+| bộ dò | trung bình hai cạnh | 4.58% | 13.6% | 5.60% |
+| bộ dò | **Zhang & He** | **0.97%** (trung vị 0.41%) | **1.1%** | **3.15%** |
 
-### 3. Làm sạch
+- **Đo bằng ghép điểm đặc trưng**: ảnh nắn được ghép với ảnh phẳng tham chiếu (ảnh gốc của tài liệu SmartDoc, hoặc ảnh S1 của cùng tờ), phép chiếu ước lượng bằng RANSAC cho biết ảnh nắn còn méo bao nhiêu mà không cần nhãn góc. ORB ghép được nhiều ảnh hơn SIFT (SmartDoc: 93.6% so với 84.6%), nhanh hơn 2.5 lần, sai số trung vị như nhau (khoảng 1.2-1.5% cạnh ngắn, phần lớn là sai số nền của cách đo).
+- **Khổ giấy**: khớp tỉ lệ về họ A (√2), Letter, Legal khi lệch dưới 2%. Với góc nhãn, mọi tờ A4 tự chụp được khớp đúng, chỉ 2/28 ảnh hoá đơn bị khớp nhầm.
+- **Chiều đọc** (448 lần thử: 112 ảnh x 4 hướng): HOG + SVM đúng 94.2%, hồ sơ chiếu 90.2%, Tesseract OSD 59.2%.
 
-So `normalize` với `adaptive` trên ảnh đã nắn từ góc nhãn, để không lẫn lỗi của bộ dò.
+Chi tiết trong `docs/warp.md`.
+
+### 4. Làm sạch và OCR
 
 ```bash
-python scripts/enhance_all.py              # 16 ảnh mẫu: 4 nhóm x 4 mức khó
-python scripts/enhance_all.py --all-dev    # đủ 112 ảnh dev
+python scripts/enhance_all.py      # so bằng mắt và thời gian
+python scripts/ocr_eval.py         # CER/WER của Tesseract, góc nhãn
+python scripts/ocr_eval.py --corners detect
 ```
 
-- Ảnh sạch ghi vào `outputs/enhanced/{normalize,adaptive}/`.
-- Script in thời gian trung vị của từng cách. Thêm `--csv <file>` để ghi thời gian từng ảnh.
+Tỉ lệ lỗi ký tự (CER) của Tesseract trên 36 ảnh dev có văn bản chuẩn (A4 in tiếng Việt, hoá đơn tiếng Anh):
 
-Thời gian trung vị trên 112 ảnh dev: `normalize` 47 ms/ảnh, `adaptive` 5 ms/ảnh. Ảnh đã nắn có trung vị 0.63 MP. Chất lượng mới được đánh giá bằng mắt trên 16 ảnh mẫu, chưa đo bằng OCR:
+| ảnh đưa vào OCR | góc nhãn | cả pipeline (góc bộ dò, tự xoay) |
+|---|---:|---:|
+| ảnh chụp gốc | 55.9% | 55.9% |
+| đã nắn, chưa làm sạch | 31.5% | 37.6% |
+| `normalize` | 12.2% | 20.1% |
+| `normalize_gray` (= `auto` trên các trang này) | **11.3%** | **19.4%** |
+| `adaptive` | 23.8% | 32.7% |
+| `sauvola` | 24.7% | 32.4% |
+| `normalize_otsu` | 18.2% | 26.9% |
 
-- `normalize` giữ được mực màu, nét mờ và hình in;
-- `adaptive` hợp với trang chữ thuần khi cần bản đen trắng, nhưng làm hình in thành mảng đen trắng và có thể đứt nét mờ.
+Nhị phân hoá trước làm OCR kém hơn ảnh xám đã khử nền, nên `auto` chọn giữa giữ màu và ảnh xám. Cả pipeline kém hơn góc nhãn chủ yếu vì một hoá đơn toàn chữ in hoa bị đoán ngược chiều đọc ở cả 4 ảnh; riêng A4 in, CER của cả pipeline là 8.8%. Bảng đủ 16 cách trong `docs/enhance.md`.
 
-### 4. Kiểm thử tự động
+### 5. Kiểm tra ảnh ra
+
+```bash
+python scripts/train_quality.py --extra-negatives <thư mục ảnh không có giấy>
+```
+
+Kiểm chéo theo tài liệu trên dev (623 ảnh có giấy, 549 ảnh không có giấy): ROC AUC 0.995; ở ngưỡng từ chối, 92.3% ảnh không có giấy bị từ chối và 1.0% ảnh có giấy bị từ chối nhầm. Ảnh mờ (Gauss σ >= 2 px) bị cảnh báo 93.8-97.3%, ảnh gốc bị cảnh báo nhầm 5.4%. Chi tiết trong `docs/kiem-tra.md`.
+
+### 6. Kiểm thử tự động
 
 ```bash
 python -m pytest -q
 ```
 
-Kết quả: 82 trường hợp, tất cả đều qua.
+Kết quả: 137 trường hợp, tất cả đều qua.
 
-- Phần lớn dùng ảnh tổng hợp có đáp án biết trước. Các bài này kiểm tra:
-  - thứ tự góc;
-  - góc ngoài khung;
-  - góc bị che;
-  - tỉ lệ khi nắn;
-  - khử bóng mà vẫn giữ nét mờ;
-  - không sửa ảnh đầu vào;
-  - báo lỗi khi đầu vào sai.
+- Phần lớn dùng ảnh tổng hợp có đáp án biết trước: thứ tự góc, góc ngoài khung, góc bị che, tỉ lệ khi nắn, khử bóng mà vẫn giữ nét mờ, xoay đủ 4 hướng, khớp khổ giấy, từ chối ảnh nền trơn, phát hiện ảnh mờ, tinh chỉnh góc, quét cả thư mục ra PDF (đường dẫn có dấu), IoU khi hai tứ giác có cạnh trùng, làm xấu ảnh mà nhãn vẫn khớp, không sửa ảnh đầu vào, báo lỗi khi đầu vào sai.
+- 27 trường hợp gọi các API của ứng dụng web bằng Flask test client: dò góc, nắn với góc gửi kèm và xoay, đủ các bộ lọc, cả pipeline, các lỗi 400, 413, 422.
 - Hai trường hợp kiểm tra `download_data.py` dựng đúng `data/` từ bố cục của bộ dữ liệu trên Hub, dùng dữ liệu giả, không cần mạng.
-- Một trường hợp dò góc trên ảnh thật thuộc tập dev. Bài này tự bỏ qua nếu chưa tải dữ liệu.
+- Một trường hợp dò góc trên ảnh thật thuộc tập dev, tự bỏ qua nếu chưa tải dữ liệu.
 
 ### Tập test
 
-Tập test (12 tờ, 48 ảnh) chỉ chạy một lần ở lần đo cuối, bằng `--split test` cho `run_all.py`, `eval.py` và `warp_all.py`. Không chỉnh tham số theo điểm test. `make_split.py` từ chối ghi đè `split.json` đã có nếu không thêm `--force`.
+Tập test (12 tờ tự chụp, 48 ảnh; 6 tờ SmartDoc, 513 ảnh) chỉ chạy một lần, sau khi đã chốt mọi tham số trên dev:
 
-Bảng đầy đủ và các trường hợp thất bại nằm trong `docs/detect.md`, `docs/warp.md` và `docs/enhance.md`.
+```bash
+python scripts/compare_detectors.py --data selfcap --split test --methods canny-contour hough detect detect+subpix
+python scripts/compare_detectors.py --data smartdoc --split test --methods canny-contour hough detect detect+subpix
+```
+
+Dò góc:
+
+| phương pháp | tự chụp: đạt | IoU tb | lỗi góc | SmartDoc: đạt | IoU tb | JI |
+|---|---:|---:|---:|---:|---:|---:|
+| Canny + đường bao lớn nhất | 43.8% | 0.745 | 5.70% | 41.7% | 0.569 | 0.564 |
+| Hough + 2 cặp đường thẳng | 25.0% | 0.459 | 14.14% | 29.6% | 0.346 | 0.345 |
+| **bộ dò của dự án** | **93.8%** | **0.958** | **1.05%** | **87.5%** | **0.931** | **0.931** |
+| bộ dò + tinh chỉnh dưới pixel | 93.8% | 0.958 | 1.05% | 87.5% | 0.934 | 0.934 |
+
+| bộ dò của dự án | S1 | S2 | S3 | S4 | nền 1 | nền 2 | nền 3 | nền 4 | nền 5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| đạt | 100.0% | 91.7% | 100.0% | 83.3% | 100.0% | 99.2% | 99.2% | 86.7% | 5.6% |
+
+Các bước khác:
+
+| | tập test | dev (để so) |
+|---|---:|---:|
+| sai số tỉ lệ A4 tự chụp, Zhang & He, góc nhãn / góc bộ dò | 0.83% / 0.59% | 0.69% / 0.97% |
+| CV tỉ lệ trong tài liệu, góc nhãn / góc bộ dò | 2.83% / 3.86% | 2.11% / 3.15% |
+| chiều đọc đúng cả 4 hướng, HOG + SVM (SmartDoc, 103 ảnh x 4) | 85.9% | |
+| chiều đọc, hồ sơ chiếu / Tesseract OSD (SmartDoc) | 78.2% / 1.7% | |
+| kiểm tra ảnh ra: ROC AUC | 0.999 | 0.995 |
+| từ chối đúng ảnh không có giấy / từ chối nhầm ảnh có giấy | 98.4% / 1.3% | 92.3% / 1.0% |
+| ghép điểm ORB, SmartDoc, sai số góc trung vị: góc nhãn / góc bộ dò | 1.45% / 1.14% | 1.46% / 1.22% |
+
+- Tỉ lệ đạt của bộ dò trên test bằng trên dev ở cả hai bộ dữ liệu (93.8% và 87.5%), nên tham số chọn trên dev không bị khớp quá vào dev.
+- Bộ xoay chiều đọc huấn luyện trên SmartDoc dev; trên 6 tờ SmartDoc test (không dùng khi huấn luyện) đúng 85.9%, thấp hơn 94.2% trên ảnh tự chụp dev vì ảnh nắn từ khung hình 1920 x 1080 chỉ khoảng 530 x 730 px, chữ nhỏ. Tesseract OSD gần như không trả lời được ở cỡ ảnh này.
+- Ảnh tự chụp test chưa có nhãn chiều đọc và văn bản chuẩn, nên chưa đo chiều đọc và OCR trên test.
+
+Các bước khác chạy lại bằng chính các script ở trên với `--split test` (`warp_all.py`, `papersize_eval.py`, `orient_eval.py --data smartdoc`, `train_quality.py`, `warp_quality.py`).
+
+`make_split.py` từ chối ghi đè `split.json` đã có nếu không thêm `--force`.
 
 ## Hạn chế
 
-- **Trang sách mở**: nhóm có tỉ lệ đạt thấp nhất. Bộ dò hay bám mép ngoài của cả xấp trang phía gáy và trang cong ở gáy nên mép không còn thẳng.
-- **Mép nền mạnh và bóng đổ**: mép bàn hoặc mép bóng đổ thẳng và rõ có thể bị lấy làm cạnh giấy (hai trường hợp thất bại nặng nhất, đều ở S4).
-- **Không nhận ra ảnh không có giấy**: điểm tin cậy của bộ dò trên ảnh không có giấy chồng lên khoảng điểm của ảnh có giấy, nên chưa có ngưỡng để từ chối.
-- Chưa xoay ảnh về chiều đọc.
-- Nắn từ 4 góc không làm phẳng được giấy cong.
+- **Trang sách mở**: nhóm có tỉ lệ đạt thấp nhất. Bộ dò hay bám mép ngoài của cả xấp trang phía gáy, và trang cong ở gáy nên mép không còn thẳng; nắn từ 4 góc không làm phẳng được trang cong.
+- **Nền bàn bừa bộn** (SmartDoc nền 5): dây cáp, bút, giấy khác đè lên hoặc nằm sát mép giấy, tỉ lệ đạt chỉ 6%.
+- **Bóng đổ cắt ngang tờ giấy**: mép bóng thẳng và rõ có thể bị lấy làm cạnh giấy.
+- **Mờ chuyển động** làm tỉ lệ đạt giảm nhiều nhất trong các kiểu làm xấu.
+- **Ảnh không có giấy nhưng giống giấy** (hạt, đồng xu trên nền trắng): bước kiểm tra phần lớn chỉ cảnh báo chứ không từ chối.
+- **Chiều đọc**: trang toàn chữ in hoa và chữ số (một số hoá đơn) không có nét lên/xuống để phân biệt xuôi ngược nên có thể bị xoay ngược; trang sách nhiều hình cũng hay sai hơn.
+- **Khổ giấy** chỉ nhận được họ tỉ lệ (A3, A4, A5 như nhau); tiêu cự mặc định hợp với camera điện thoại, với camera khác (SmartDoc) tỉ lệ đo được lệch nhiều hơn.
 - Làm sạch không xoá được vật đè lên giấy và không khôi phục được chữ đã nhoè hay cháy sáng.
 
 ## Tài liệu
 
-- `docs/du-lieu.md`: bộ dữ liệu, mức khó, định dạng nhãn, chia tập.
-- `docs/detect.md`: các bước dò góc, kết quả, các trường hợp thất bại.
-- `docs/warp.md`: cách tính tỉ lệ thật của tờ giấy, chọn tiêu cự.
-- `docs/enhance.md`: hai cách làm sạch, so sánh trên đủ 4 nhóm tài liệu.
+- `docs/du-lieu.md`: hai bộ dữ liệu (tự chụp, SmartDoc), mức khó, định dạng nhãn, chia tập.
+- `docs/detect.md`: các bước dò góc, so với hai cách quen thuộc, bỏ từng phần, tinh chỉnh góc, thử độ bền, các trường hợp thất bại.
+- `docs/warp.md`: cách tính tỉ lệ thật của tờ giấy, chọn tiêu cự, khổ giấy, xoay chiều đọc, đo chất lượng nắn bằng ghép điểm.
+- `docs/enhance.md`: các cách làm sạch, so sánh bằng mắt và bằng OCR.
+- `docs/kiem-tra.md`: kiểm tra ảnh ra, quét cả thư mục.
 - `web/README.md`: chạy và cấu trúc ứng dụng web.
+- `DocScanner.ipynb`: minh hoạ từng bước và chạy lại các thực nghiệm.
 
 ## Trích dẫn
 
-Cách tính tỉ lệ khi nắn phẳng:
-
-> Z. Zhang, L. He. Whiteboard scanning and image enhancement. Digital Signal Processing 17(2), 2007.
+- Z. Zhang, L. He. Whiteboard scanning and image enhancement. Digital Signal Processing 17(2), 2007. (tỉ lệ thật khi nắn phẳng)
+- J.-C. Burie et al. ICDAR 2015 Competition on Smartphone Document Capture and OCR (SmartDoc). ICDAR 2015. (bộ dữ liệu SmartDoc)
+- M. A. Fischler, R. C. Bolles. Random sample consensus. Communications of the ACM 24(6), 1981. (RANSAC)
+- N. Dalal, B. Triggs. Histograms of oriented gradients for human detection. CVPR 2005. (HOG)
+- J. Sauvola, M. Pietikäinen. Adaptive document image binarization. Pattern Recognition 33(2), 2000. (ngưỡng Sauvola)
+- D. G. Lowe. Distinctive image features from scale-invariant keypoints. IJCV 60(2), 2004. (SIFT, phép thử tỉ số)
+- E. Rublee et al. ORB: an efficient alternative to SIFT or SURF. ICCV 2011. (ORB)
+- R. Smith. An overview of the Tesseract OCR engine. ICDAR 2007. (Tesseract)

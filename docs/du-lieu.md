@@ -1,6 +1,9 @@
 # Bộ dữ liệu
 
-Ảnh tài liệu do nhóm tự chụp bằng điện thoại, nhãn 4 góc gán tay.
+Dự án dùng hai bộ dữ liệu:
+
+- **Bộ tự chụp** (mục chính của tài liệu này): ảnh tài liệu do nhóm tự chụp bằng điện thoại, nhãn 4 góc gán tay.
+- **SmartDoc 2015 - Challenge 1** (mục cuối): bộ dữ liệu công khai, dùng để mở rộng tập đánh giá và thử độ bền.
 
 Ảnh, nhãn và cách chia tập nằm chung một bộ dữ liệu trên Hugging Face Hub (https://huggingface.co/datasets/Prj2-DocScanner/DocScanner), giấy phép CC BY-NC 4.0. Lệnh `python scripts/download_data.py` tải bộ dữ liệu rồi dựng `data/raw/`, `data/annotations/` và `data/split.json` như mô tả dưới đây; repo không chứa dữ liệu.
 
@@ -48,11 +51,11 @@ Tập test chỉ chạy một lần ở lần đo cuối, không chỉnh tham s�
 
 ## Kết quả trên tập dev
 
-Bộ dò `src/detect.py` đạt 92.9% (IoU >= 0.90), IoU trung bình 0.966, trung vị 0.981.
+Bộ dò `src/detect.py` đạt 93.8% (IoU >= 0.90), IoU trung bình 0.969, trung vị 0.980.
 
 | mức | S1 | S2 | S3 | S4 |
 |---|---|---|---|---|
-| đạt | 92.9% | 96.4% | 96.4% | 85.7% |
+| đạt | 92.9% | 96.4% | 96.4% | 89.3% |
 
 Theo nhóm tài liệu:
 
@@ -60,12 +63,52 @@ Theo nhóm tài liệu:
 |---|---|
 | receipts | 100.0% |
 | handwritten | 96.4% |
-| printed_a4 | 92.9% |
+| printed_a4 | 96.4% |
 | textbook_pages | 82.1% |
 
-Tham số của bộ dò được chọn trên tập dev.
+Tham số của bộ dò được chọn trên tập dev. So sánh với các cách khác trong `docs/detect.md`.
 
 ```bash
-python scripts/run_all.py --detector src.detect:detect --out outputs/preds/detect
-python scripts/eval.py outputs/preds/detect --split dev
+python scripts/compare_detectors.py --data selfcap --split dev
 ```
+
+## Nhãn thêm của nhóm (`labels/`)
+
+Hai file nhãn nằm trong repo, chỉ cho tập dev của bộ tự chụp:
+
+- `labels/orientation_selfcap.json`: chiều đọc của 112 ảnh dev, là góc (0, 90, 180, 270) cần
+  xoay ảnh đã nắn từ góc nhãn theo chiều kim đồng hồ để chữ đứng thẳng. Có 87 ảnh 0 độ, 17 ảnh
+  90 độ, 8 ảnh 270 độ. Gán bằng mắt trên ảnh nắn, soát lại ở độ phân giải đầy đủ. Dùng cho
+  `scripts/orient_eval.py` và `scripts/ocr_eval.py`. `scripts/annotate.py` có phím `o` để gán
+  chiều đọc cùng lúc với 4 góc (trường `orientation` trong file nhãn).
+- `labels/ocr_reference.json`: văn bản chuẩn để đo OCR, gõ và soát tay cho 9 tờ dev (6 tờ A4
+  in tiếng Việt, 3 hoá đơn tiếng Anh), xem `docs/enhance.md`.
+
+## SmartDoc 2015 - Challenge 1
+
+J.-C. Burie et al., *ICDAR 2015 Competition on Smartphone Document Capture and OCR (SmartDoc)*,
+ICDAR 2015. Giấy phép CC BY 4.0. Nguồn: https://github.com/jchazalon/smartdoc15-ch1-dataset (bản v2.0.0).
+
+```bash
+python scripts/download_smartdoc.py          # tải 2 archive (khoảng 1.4 GB), kiểm tra sha256, dựng data/smartdoc/
+```
+
+- **Nội dung:** 30 tờ A4 in thuộc 6 loại (datasheet, letter, magazine, paper, patent, tax),
+  mỗi loại 5 tờ. Mỗi tờ được quay một đoạn video ngắn bằng máy tính bảng cầm tay, khung hình
+  1920 x 1080, trên 5 nền. Nhãn 4 góc có sẵn cho từng khung hình.
+- **Nền** (trường `group`): `background01` đến `background03` là nền trơn khác màu giấy;
+  `background04` là giấy trắng trên nền trắng; `background05` là bàn làm việc bừa bộn (chuột,
+  dây cáp, bút, cốc, tạp chí), tờ giấy hay bị vật đè lên.
+- **Lấy mẫu:** khung hình liền nhau gần như giống hệt, nên chỉ lấy 1 trong 10 khung: 2555 ảnh.
+- **Nhãn:** cùng định dạng với bộ tự chụp, thêm `model_size` = A4 và `orientation` = 0. Khác
+  bộ tự chụp, góc của SmartDoc đánh số theo tờ giấy (góc trên-trái của nội dung) chứ không theo
+  vị trí trong ảnh, nên ảnh nắn từ nhãn luôn đứng thẳng.
+- **Ảnh gốc của tài liệu** (`data/smartdoc/models/<loại>/<tờ>.png`): bản in gốc, dùng làm ảnh
+  tham chiếu khi đo chất lượng nắn (`scripts/warp_quality.py`) và khi huấn luyện bộ xoay chiều
+  đọc (`scripts/train_orient.py`).
+- **Chia tập** (`data/smartdoc/split.json`): theo tài liệu, mỗi loại giữ 1 tờ làm test (chọn
+  ngẫu nhiên, seed 67): dev 24 tờ, 2042 ảnh; test 6 tờ, 513 ảnh. Danh sách tờ test cố định
+  trong `scripts/download_smartdoc.py`.
+- **Thước đo thêm:** ngoài IoU trong ảnh, `scripts/compare_detectors.py` tính chỉ số Jaccard
+  (JI) theo cách chấm của cuộc thi: nắn cả tứ giác dự đoán và nhãn về khung tờ A4 bằng phép
+  chiếu tính từ nhãn, rồi lấy IoU trong khung đó.

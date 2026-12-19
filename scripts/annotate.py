@@ -8,6 +8,8 @@ Phím:
     click   đặt một góc (thứ tự bất kỳ, tool tự sắp lại)
     u       bỏ điểm vừa đặt
     r       xoá hết điểm của ảnh này
+    o       xoay chiều đọc thêm 90 độ (góc cần xoay ảnh đã nắn theo chiều kim đồng hồ để
+            chữ đứng thẳng); khi đủ 4 góc, cửa sổ "preview" hiện ảnh đã nắn và xoay
     n       lưu, chất lượng ok, sang ảnh kế
     h       lưu, đánh dấu hard (ảnh khó nhưng vẫn gán được)
     x       lưu unusable, không cần đặt điểm (không thấy trang giấy)
@@ -145,7 +147,7 @@ def label_meta(image_rel):
             "model_size": [2100.0, 2970.0] if category == "printed_a4" else None}
 
 
-def save_annotation(path, image_rel, size, pts_full, quality):
+def save_annotation(path, image_rel, size, pts_full, quality, orientation=0):
     """Ghi nhãn ra json qua một file tạm, để bị ngắt giữa chừng cũng không hỏng file cũ."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {
@@ -155,12 +157,27 @@ def save_annotation(path, image_rel, size, pts_full, quality):
         "corners": [[round(float(x), 1), round(float(y), 1)] for x, y in pts_full]
         if pts_full is not None else None,
         "quality": quality,
+        "orientation": int(orientation),
         "source": "manual",
         **label_meta(image_rel),
     }
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     tmp.replace(path)
+
+
+def show_preview(img, pts, mg, scale, orient):
+    """Cửa sổ phụ: ảnh nắn từ 4 góc vừa đặt, đã xoay theo chiều đọc đang chọn."""
+    sys.path.insert(0, str(ROOT))
+    from src.orient import rotate
+    from src.warp import warp
+    full = order_corners([((x - mg) / scale, (y - mg) / scale) for x, y in pts])
+    try:
+        flat = rotate(warp(img, full), orient)
+    except ValueError:
+        return
+    s = 600 / max(flat.shape[:2])
+    cv2.imshow("preview", cv2.resize(flat, None, fx=s, fy=s, interpolation=cv2.INTER_AREA))
 
 
 def main():
@@ -234,22 +251,28 @@ def main():
         cv2.rectangle(view, (mg - 1, mg - 1), (mg + small.shape[1], mg + small.shape[0]),
                       (0, 200, 255), 1)
         state["pts"], state["cursor"], state["scale"] = [], None, scale
+        state["orient"], shown = 0, None
 
         param = {"bar_h": BAR_H}
         cv2.setMouseCallback(win, on_mouse, param)
 
         # cv2.putText không vẽ được chữ có dấu nên chữ trên cửa sổ viết không dấu.
-        keys = "click=goc  u=undo  r=reset  n=luu  h=hard  x=unusable  s=bo qua  b=lui  q=thoat"
+        keys = "click=goc  u=undo  r=reset  o=xoay  n=luu  h=hard  x=unusable  s=bo qua  b=lui  q=thoat"
 
         action, warn_until = None, 0
         while action is None:
-            title = f"[{i + 1}/{len(todo)}] {rel}   {w}x{h}   diem: {len(state['pts'])}/4"
+            title = (f"[{i + 1}/{len(todo)}] {rel}   {w}x{h}   diem: {len(state['pts'])}/4"
+                     f"   xoay: {state['orient']}")
             warning = "Can du 4 diem truoc khi luu" if warn_until > 0 else ""
             warn_until = max(0, warn_until - 1)
             canvas, bar_h = draw(view, state["pts"], title, keys, warning)
             param["bar_h"] = bar_h
             canvas = zoom_inset(canvas, view, state["cursor"], bar_h)
             cv2.imshow(win, canvas)
+            key_now = (tuple(state["pts"]), state["orient"])
+            if len(state["pts"]) == 4 and key_now != shown:
+                show_preview(img, state["pts"], mg, scale, state["orient"])
+                shown = key_now
 
             key = cv2.waitKey(20) & 0xFF
             if key == 255:
@@ -260,6 +283,8 @@ def main():
                 state["pts"].pop()
             elif ch == "r":
                 state["pts"] = []
+            elif ch == "o":
+                state["orient"] = (state["orient"] + 90) % 360
             elif ch in ("n", "h"):
                 if len(state["pts"]) != 4:
                     warn_until = 75          # khoảng 1,5 giây
@@ -289,7 +314,8 @@ def main():
         else:
             pts_full = order_corners([((x - mg) / scale, (y - mg) / scale) for x, y in state["pts"]])
 
-        save_annotation(annotation_path(args.out, rel), rel, (w, h), pts_full, action)
+        save_annotation(annotation_path(args.out, rel), rel, (w, h), pts_full, action,
+                        state["orient"] if pts_full is not None else 0)
         saved += 1
         i += 1
 

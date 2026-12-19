@@ -108,19 +108,20 @@ def _naive_ratio(q):
     return float((top + bottom) / max(left + right, 1e-9))
 
 
-def output_size(corners, shape, method="zhang"):
+def output_size(corners, shape, method="zhang", ratio=None):
     """(rộng, cao) của ảnh ra, tính bằng pixel.
 
     naive: trung bình hai cạnh đối diện.
     zhang: tỉ lệ thật, còn độ lớn lấy theo cạnh dài nhất mỗi chiều để không làm mất chi
     tiết ở phía gần máy; chiều nào hụt so với tỉ lệ thì kéo dài chiều đó ra.
+    ratio: tỉ lệ rộng/cao cho sẵn (ví dụ sau khi khớp về khổ giấy chuẩn), thay cho Zhang & He.
     """
     q = _check(corners)
     top, right, bottom, left = _side_lengths(q)
     if method == "naive":
         w, h = (top + bottom) / 2.0, (left + right) / 2.0
     elif method == "zhang":
-        r = aspect_ratio(q, shape)
+        r = aspect_ratio(q, shape) if ratio is None else float(ratio)
         w, h = max(top, bottom), max(left, right)
         if w / max(h, 1e-9) < r:
             w = h * r
@@ -134,15 +135,16 @@ def output_size(corners, shape, method="zhang"):
     return max(1, int(round(w * k))), max(1, int(round(h * k)))
 
 
-def warp(bgr, corners, method="zhang"):
+def warp(bgr, corners, method="zhang", ratio=None):
     """Nắn tờ giấy thành hình chữ nhật thẳng.
 
     corners: 4 góc theo thứ tự trên-trái, trên-phải, dưới-phải, dưới-trái, toạ độ ảnh gốc,
     được phép âm hoặc vượt khung. Phần nằm ngoài ảnh gốc sẽ thành màu đen.
-    Ảnh đầu vào không bị sửa. Chưa xoay về chiều đọc, giấy nằm ngang thì ảnh ra nằm ngang.
+    Ảnh đầu vào không bị sửa. Chưa xoay về chiều đọc (xem src/orient.py).
+    ratio: tỉ lệ rộng/cao muốn có, mặc định tính theo method.
     """
     q = _check(corners)
-    w, h = output_size(q, bgr.shape, method)
+    w, h = output_size(q, bgr.shape, method, ratio)
     dst = np.array([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], dtype=np.float32)
     M = cv2.getPerspectiveTransform(q.astype(np.float32), dst)
     return cv2.warpPerspective(bgr, M, (w, h), flags=cv2.INTER_CUBIC,

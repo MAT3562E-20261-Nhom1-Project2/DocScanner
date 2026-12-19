@@ -16,6 +16,8 @@ import cv2
 import numpy as np
 
 WORK = 640          # cạnh dài của ảnh dùng để dò: đủ chi tiết mà vẫn nhanh
+INTERIOR_AB = 10.0  # lệch sắc màu (a, b) tối đa giữa phía trong các cạnh của cùng tờ giấy
+OUTER_MIN_L = 0.6   # phần nới thêm theo luật đường bao ngoài phải sáng ít nhất chừng này so với giấy
 
 
 def order_corners(pts):
@@ -33,8 +35,12 @@ class Feats:
     và mặt nạ nét chữ (ink).
     """
 
-    def __init__(self, small):
+    def __init__(self, small, color_term=True, interior_term=True):
         self.h, self.w = small.shape[:2]
+        # Có tính khoảng cách màu hai bên cạnh vào điểm cạnh hay không (để thử bỏ từng phần).
+        self.color_term = color_term
+        # Có phạt cạnh mà phía trong khác màu phía trong các cạnh khác hay không.
+        self.interior_term = interior_term
         # Lọc trung vị xoá nét chữ và đường kẻ mảnh nhưng giữ nguyên mép tờ giấy,
         # vì mép giấy là một bậc thang sáng tối lớn còn nét chữ chỉ rộng vài pixel.
         med = cv2.medianBlur(small, 7)
@@ -418,7 +424,7 @@ def side_stats(a, b, F, nrm):
     ins = np.concatenate([sample(F.lab_ch, px - nx * k, py - ny * k) for k in (4, 7)], 1)
     outs = np.concatenate([sample(F.lab_ch, px + nx * k, py + ny * k) for k in (4, 7)], 1)
     li, lo = np.median(ins, 1), np.median(outs, 1)
-    return cov, float(np.linalg.norm(li - lo))
+    return cov, float(np.linalg.norm(li - lo)), li
 
 
 def quad_score(q, F):
@@ -450,6 +456,7 @@ def quad_score(q, F):
 
     c = q.mean(axis=0)
     sides = []
+    inner = {}
     n_border = 0
     for i in range(4):
         a, b = q[i], q[(i + 1) % 4]
@@ -467,8 +474,15 @@ def quad_score(q, F):
         if st is None:
             sides.append(0.35)
             continue
-        cov, de = st
-        sides.append(0.55 * cov + 0.45 * min(de / 14.0, 1.0))
+        cov, de, inner[i] = st
+        sides.append(0.55 * cov + 0.45 * min(de / 14.0, 1.0) if F.color_term else cov)
+    # Phía trong của cả 4 cạnh đều là giấy nên phải cùng sắc màu. Cạnh nào mà phía trong
+    # khác hẳn phía trong các cạnh còn lại thì có lẽ đã lấy nhầm mép bàn bên ngoài tờ giấy.
+    if F.interior_term and len(inner) >= 3:
+        for i, li in inner.items():
+            ref = np.median([v for j, v in inner.items() if j != i], 0)
+            if np.linalg.norm(li[1:] - ref[1:]) > INTERIOR_AB:
+                sides[i] *= 0.5
     # Từ 3 cạnh trở lên nằm dọc mép ảnh thì đó là cái khung chứ không phải tờ giấy.
     if n_border >= 3:
         return 0.0
@@ -591,6 +605,10 @@ def added_part_is_paper(p, q, F):
     # không đổi sắc màu. Không so độ sáng L: nền rất tối thì một bàn tay hay mảng tường
     # sáng vừa vừa cũng thành "gần giấy hơn nền".
     by_ab = np.linalg.norm(ca - ci) < np.linalg.norm(ca - cr)
+    # Nhưng mặt bàn gỗ tối hay nền đen gần như không có sắc màu, a, b sát giấy trắng: bóng
+    # đổ làm giấy tối đi chứ không tối tới mức chỉ còn dưới 60% độ sáng phần giữa tờ giấy.
+    la, li_ = (float(np.median(F.lab[m > 0][:, 0])) for m in (added, inner))
+    by_ab = by_ab and la > OUTER_MIN_L * li_
     # Cách 2: phần thêm vào vẫn có chữ in dày như giữa tờ giấy, còn nền thì trơn.
     # Cần cho hoá đơn bị gấp: đoạn dưới nếp gấp nghiêng khỏi đèn nên tối hơn cả nền,
     # và nền tím nhạt lại gần màu giấy nên so màu không phân biệt được.
@@ -643,10 +661,18 @@ def detect(bgr):
     return quad
 
 
-def detect_with_score(bgr):
+SOURCES = ("region", "edge", "line")
+
+
+def detect_with_score(bgr, sources=SOURCES, use_refine=True, use_outer=True, color_term=True,
+                      interior_term=True):
     """Như detect, trả về thêm điểm của tứ giác được chọn: (corners, score).
 
     Không dựng được tứ giác nào thì trả về (None, 0.0).
+    Các tham số còn lại chỉ để thử bỏ từng phần của bộ dò, mặc định dùng đủ:
+    sources là các nguồn ứng viên, use_refine là bước khớp lại cạnh, use_outer là luật
+    đường bao ngoài cùng, color_term là khoảng cách màu hai bên cạnh trong điểm cạnh,
+    interior_term là phép so sắc màu phía trong giữa các cạnh.
     """
     bgr = np.asarray(bgr)
     if bgr.ndim == 2:
@@ -659,9 +685,11 @@ def detect_with_score(bgr):
     h, w = bgr.shape[:2]
     s = WORK / max(h, w)
     small = cv2.resize(bgr, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
-    F = Feats(small)
+    F = Feats(small, color_term, interior_term)
+    make = {"region": region_candidates, "edge": edge_candidates, "line": line_candidates}
+    cands = [q for name in sources for q in make[name](F)]
     scored = []
-    for q in dedupe(region_candidates(F) + edge_candidates(F) + line_candidates(F), F):
+    for q in dedupe(cands, F):
         sc = quad_score(q, F)
         if sc > 0:
             scored.append((sc, order_corners(q)))
@@ -672,19 +700,21 @@ def detect_with_score(bgr):
     # Tinh chỉnh vài ứng viên đầu bảng rồi chấm lại: có khi ứng viên hạng 2 sau khi
     # khớp lại 4 đường thẳng mới là tứ giác đúng.
     pool = []
-    for sc, q in scored[:6]:
+    for sc, q in scored[:6 if use_refine else 0]:
         ref = order_corners(refine(q, F))
         rs = quad_score(ref, F)
         # bản đã khớp đường thẳng chính xác hơn về vị trí, nên vẫn ưu tiên nó
         # khi điểm chỉ kém bản gốc một chút
         pool.append((ref, max(rs, sc)) if rs >= 0.93 * sc else (q, sc))
+    if not use_refine:
+        pool = [(q, sc) for sc, q in scored[:6]]
     pool.sort(key=lambda x: -x[1])
     best, bs = pool[0]
 
     # Tờ giấy là đường bao ngoài cùng: bảng kẻ, mã vạch, nếp gấp đều nằm bên trong nó.
     # Có tứ giác to hơn ôm trọn cái đang chọn mà điểm không kém nhiều thì lấy cái to.
     ba = abs(cv2.contourArea(best.astype(np.float32)))
-    for q, sc in pool[1:]:
+    for q, sc in pool[1:] if use_outer else []:
         if sc < 0.85 * bs:
             break
         qa = abs(cv2.contourArea(q.astype(np.float32)))

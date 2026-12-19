@@ -44,8 +44,8 @@ Mỗi nhóm lấy bốn tài liệu dev khác nhau, lần lượt ở S1–S4 (`
 - hoá đơn: D11_S1, D12_S2, D13_S3, D14_S4;
 - trang sách: D21_S1, D22_S2, D23_S3, D26_S4.
 
-Đây là đánh giá bằng mắt, so ảnh đã nắn với kết quả của hai cách; chưa có ảnh scan sạch làm
-nhãn chuẩn hoặc đánh giá OCR để công bố điểm chất lượng.
+Đây là đánh giá bằng mắt, so ảnh đã nắn với kết quả của hai cách. Đánh giá định lượng bằng OCR
+ở mục "Đo bằng OCR" bên dưới.
 
 | Loại giấy | Lựa chọn | Quan sát và ví dụ |
 |---|---|---|
@@ -59,6 +59,102 @@ trung vị 0.63 MP (nhỏ nhất 0.09 MP, lớn nhất 1.29 MP), ảnh lớn hơ
 không gồm đọc/ghi ảnh hoặc nắn phẳng, và thay đổi theo tải máy.
 
 Kết luận: `normalize` là mặc định an toàn. `adaptive` chỉ hợp với trang chữ thuần, đủ nét, khi cần bản đen trắng.
+
+## Các cách làm sạch khác
+
+Ngoài hai cách trên, `enhance` có thêm các cách để so sánh:
+
+| cách | ảnh ra | mô tả |
+|---|---|---|
+| `gray` | xám | chỉ đổi sang ảnh xám |
+| `normalize_gray` | xám | `normalize` trên ảnh xám |
+| `clahe` | màu | cân bằng histogram thích nghi có giới hạn (CLAHE, clip 2, lưới 8 x 8) trên kênh L của Lab, giữ a, b |
+| `otsu` | đen trắng | ngưỡng Otsu toàn cục |
+| `sauvola` | đen trắng | ngưỡng cục bộ Sauvola: T = m (1 + k (s / R − 1)), k = 0.2, R = 128; trung bình m và độ lệch chuẩn s trên cửa sổ tính bằng ảnh tích phân |
+| `clahe_otsu` | đen trắng | CLAHE rồi Otsu |
+| `normalize_otsu`, `normalize_sauvola` | đen trắng | chuẩn hoá nền trên ảnh xám rồi ngưỡng |
+| `auto` | màu hoặc xám | `normalize` nếu trang có mực màu (colorfulness) hoặc mảng tối lớn (hình in), không thì `normalize_gray` |
+
+`clean=True` xoá đốm đen nhỏ trên ảnh đen trắng: bỏ các thành phần liên thông có diện tích
+dưới một ngưỡng tỉ lệ với kích thước ảnh.
+
+## Đo bằng OCR
+
+`scripts/ocr_eval.py` đưa ảnh vào Tesseract 5.4 (bộ nhận dạng mặc định, dữ liệu `vie` và `eng`) rồi so với văn bản chuẩn,
+tính tỉ lệ lỗi ký tự CER và lỗi từ WER (khoảng cách Levenshtein chia độ dài văn bản chuẩn).
+Văn bản chuẩn ở `labels/ocr_reference.json`, gõ và soát tay cho 9 tờ dev: 6 tờ A4 in tiếng
+Việt (D31, D32, D33, D34, D36, D40) và 3 hoá đơn tiếng Anh (D11, D15, D16), mỗi tờ 4 mức S1-S4,
+tổng 36 ảnh. Không dùng trang sách vì phông chữ của sách thiếu nhi (chữ "a" một tầng) làm
+Tesseract đọc sai ngay cả trên ảnh sạch, và không dùng viết tay. Trước khi so, cả hai văn bản
+được chuẩn hoá Unicode NFC, bỏ các dãy gạch hoặc chấm kẻ dòng, gộp khoảng trắng.
+
+Mọi ảnh được phóng 2 lần (nội suy bậc ba) trước khi đưa vào Tesseract vì chữ trong ảnh 1280 px
+chỉ cao khoảng 8-10 px. Ảnh chụp gốc dùng `--psm 1` (Tesseract tự nhận hướng trang và bố cục),
+ảnh đã quét dùng `--psm 3`.
+
+Góc nhãn (chỉ đo bước làm sạch; xoay chiều đọc theo nhãn), 36 ảnh, CER và WER trung bình,
+các cột S1-S4 và nhóm là CER:
+
+```bash
+python scripts/ocr_eval.py                     # góc nhãn
+python scripts/ocr_eval.py --corners detect    # góc bộ dò, tự xoay chiều đọc: cả pipeline
+```
+
+| cách | CER | WER | S1 | S2 | S3 | S4 | A4 in | hoá đơn |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ảnh chụp gốc, chưa nắn | 55.9% | 62.6% | 11.0% | 75.9% | 49.3% | 87.3% | 49.9% | 67.9% |
+| đã nắn, chưa làm sạch | 31.5% | 44.2% | 10.0% | 9.7% | 49.1% | 57.1% | 26.0% | 42.5% |
+| `gray` | 29.0% | 42.1% | 4.4% | 8.9% | 46.6% | 56.0% | 23.8% | 39.3% |
+| `normalize` | 12.2% | 26.9% | 6.4% | 7.0% | 14.8% | 20.5% | 9.6% | 17.2% |
+| **`normalize_gray`** | 11.3% | 26.3% | 3.3% | 7.8% | 14.3% | 20.0% | 10.1% | 13.9% |
+| `clahe` | 33.7% | 47.6% | 9.3% | 10.8% | 56.2% | 58.4% | 31.3% | 38.5% |
+| `otsu` | 37.3% | 56.8% | 11.8% | 12.7% | 55.7% | 68.8% | 33.3% | 45.2% |
+| `adaptive` | 23.8% | 46.5% | 9.0% | 17.2% | 28.2% | 40.8% | 22.2% | 27.0% |
+| `sauvola` | 24.7% | 43.7% | 8.1% | 13.6% | 25.7% | 51.4% | 23.9% | 26.3% |
+| `clahe_otsu` | 37.8% | 55.4% | 11.4% | 14.5% | 62.3% | 62.7% | 37.0% | 39.3% |
+| `normalize_otsu` | 18.2% | 39.8% | 6.8% | 13.8% | 19.4% | 32.8% | 17.0% | 20.6% |
+| `normalize_sauvola` | 20.8% | 42.8% | 8.3% | 12.0% | 23.3% | 39.7% | 19.6% | 23.4% |
+| `adaptive+clean` | 21.3% | 44.6% | 7.5% | 14.9% | 27.7% | 35.0% | 19.5% | 24.8% |
+| `sauvola+clean` | 25.0% | 46.1% | 8.3% | 15.1% | 25.8% | 50.8% | 24.4% | 26.2% |
+| `normalize_otsu+clean` | 19.2% | 42.5% | 7.9% | 14.5% | 21.4% | 32.8% | 17.8% | 21.9% |
+| **`auto`** | 11.3% | 26.3% | 3.3% | 7.8% | 14.3% | 20.0% | 10.1% | 13.9% |
+
+- Chỉ nắn thôi đã giảm CER từ 55.9% xuống 31.5%: Tesseract đọc ảnh chụp gốc rất kém khi giấy
+  nghiêng (S2: 75.9%) hoặc nhỏ trong khung (S3).
+- Chuẩn hoá nền giảm tiếp CER xuống 11-12%, rõ nhất ở ảnh có bóng và thiếu sáng (S4: 57.1% xuống
+  20.0%). Ảnh xám đã chuẩn hoá nền (`normalize_gray`) tốt nhất.
+- Mọi cách nhị phân hoá đều kém hơn ảnh xám đã chuẩn hoá nền. Nhị phân hoá thẳng trên ảnh chưa
+  khử bóng (Otsu, CLAHE + Otsu) còn kém hơn cả ảnh chưa làm sạch, vì bóng đổ bị ngưỡng thành
+  mảng đen. Chuẩn hoá nền trước khi ngưỡng (`normalize_otsu`, `normalize_sauvola`) đỡ hơn nhiều.
+  Sauvola tốt hơn Otsu toàn cục ở ảnh chưa khử bóng (24.7% so với 37.3%).
+- CLAHE làm OCR kém đi (33.7%) vì khuếch đại cả nhiễu và vân giấy.
+- Xoá đốm (`clean=True`) giúp `adaptive` (23.8% xuống 21.3%) nhưng gần như không đổi với các cách khác.
+
+Cả pipeline (góc bộ dò, tinh chỉnh không bật, tự xoay chiều đọc bằng `src/orient.py`):
+
+| cách | CER | WER | S1 | S2 | S3 | S4 | A4 in | hoá đơn |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ảnh chụp gốc, chưa nắn | 55.9% | 62.6% | 11.0% | 75.9% | 49.3% | 87.3% | 49.9% | 67.9% |
+| đã nắn, chưa làm sạch | 37.6% | 50.4% | 15.5% | 18.0% | 58.6% | 58.4% | 26.4% | 60.0% |
+| `normalize` | 20.1% | 35.5% | 13.2% | 15.3% | 22.8% | 29.3% | 8.8% | 42.9% |
+| `normalize_gray` | 19.4% | 34.7% | 12.5% | 14.6% | 22.1% | 28.5% | 8.8% | 40.7% |
+| `adaptive` | 32.7% | 56.4% | 20.8% | 27.6% | 34.4% | 48.0% | 21.6% | 54.9% |
+| `sauvola` | 32.4% | 51.2% | 18.4% | 21.5% | 33.9% | 55.8% | 23.8% | 49.7% |
+| `normalize_otsu` | 26.9% | 48.7% | 16.2% | 18.8% | 31.2% | 41.3% | 16.2% | 48.4% |
+| `auto` | 19.4% | 34.7% | 12.5% | 14.6% | 22.1% | 28.5% | 8.8% | 40.7% |
+
+- Với A4 in, cả pipeline đạt CER 8.8%, ngang góc nhãn.
+- Hoá đơn kém đi nhiều (13.9% lên 40.7%) gần như chỉ vì một tờ: hoá đơn D15 in toàn chữ hoa và
+  chữ số, không có nét lên/xuống để phân biệt xuôi ngược, lại có các dòng gạch dưới (`$____`)
+  nằm dưới chữ, nên cả hai cách xoay đều đoán ngược 180 độ ở cả 4 ảnh và Tesseract đọc hỏng gần
+  hết trang (CER 95-98%). Bộ dò vẫn đúng ở cả 4 ảnh (IoU >= 0.97).
+
+## Chế độ `auto`
+
+Ảnh nhị phân hoá trước (Otsu, adaptive, Sauvola) đều cho CER cao hơn ảnh xám đã chuẩn hoá nền:
+Tesseract tự nhị phân hoá, và làm trước thì mất thông tin ở nét mờ. Vì vậy `auto` chọn giữa
+giữ màu (`normalize`) và ảnh xám (`normalize_gray`), không chọn đen trắng. `adaptive` vẫn là
+lựa chọn khi cần ảnh đen trắng nhẹ để in hoặc lưu.
 
 ## Tái lập
 
@@ -90,4 +186,5 @@ Kiểm thử chạy trên ảnh tổng hợp nên không cần dữ liệu. Các
 - Chữ nhoè, cháy sáng hay quá mờ không tự có lại thông tin. Ở độ phân giải thấp, `adaptive` còn làm mất nét.
 - Nếp gấp, vân giấy và chữ hằn mặt sau có thể bị tăng tương phản cùng với chữ thật.
 - Chia nền làm đổi sắc độ hình in. Sàn mẫu số chỉ hạn chế được, không bảo đảm giữ màu gốc.
-- Không sửa độ cong giấy, không xoay chiều đọc. Đây là giới hạn của bước nắn hiện có.
+- Không sửa độ cong giấy. Xoay chiều đọc là bước riêng (`src/orient.py`, xem `docs/warp.md`).
+- Văn bản chuẩn cho OCR chỉ có ở tập dev; tập test chưa có nên chưa đo CER trên test.

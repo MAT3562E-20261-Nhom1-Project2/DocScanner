@@ -33,13 +33,51 @@ def load_split(path, which):
     return set(d[which])
 
 
+def _area(p):
+    """Diện tích đa giác theo công thức shoelace."""
+    x, y = p[:, 0], p[:, 1]
+    return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
+def _clip_convex(subject, clip):
+    """Phần giao của đa giác subject với đa giác lồi clip (thuật toán Sutherland-Hodgman).
+
+    Không dùng cv2.intersectConvexConvex vì hàm đó trả sai khi hai đa giác có cạnh trùng
+    nhau (hai tứ giác giống hệt chỉ cho IoU 1/3).
+    """
+    x, y = clip[:, 0], clip[:, 1]
+    if np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)) < 0:     # đưa về ngược chiều kim đồng hồ
+        clip = clip[::-1]
+    out = [np.asarray(p, np.float64) for p in subject]
+    for i in range(len(clip)):
+        if not out:
+            break
+        a, b = clip[i], clip[(i + 1) % len(clip)]
+        e = b - a
+
+        def side(p):
+            return e[0] * (p[1] - a[1]) - e[1] * (p[0] - a[0])
+        pts, out = out, []
+        for j in range(len(pts)):
+            cur, prev = pts[j], pts[j - 1]
+            sc, sp = side(cur), side(prev)
+            if sc >= -1e-9:
+                if sp < -1e-9:
+                    out.append(prev + (cur - prev) * (sp / (sp - sc)))
+                out.append(cur)
+            elif sp >= -1e-9:
+                out.append(prev + (cur - prev) * (sp / (sp - sc)))
+    return np.array(out) if len(out) >= 3 else None
+
+
 def quad_iou(a, b):
     """IoU của hai tứ giác dạng (4, 2)."""
-    af, bf = a.astype(np.float32), b.astype(np.float32)
-    if cv2.isContourConvex(af) and cv2.isContourConvex(bf):
-        inter, _ = cv2.intersectConvexConvex(af, bf)
-        ua, ub = abs(cv2.contourArea(af)), abs(cv2.contourArea(bf))
-        return float(inter / max(ua + ub - inter, 1e-9))
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    if cv2.isContourConvex(a.astype(np.float32)) and cv2.isContourConvex(b.astype(np.float32)):
+        inter = _clip_convex(a, b)
+        ia = _area(inter) if inter is not None else 0.0
+        ua, ub = _area(a), _area(b)
+        return float(ia / max(ua + ub - ia, 1e-9))
 
     # Tứ giác lõm thì công thức lồi sai, tô mặt nạ trên lưới 1000x1000 cho chắc.
     pts = np.vstack([a, b])

@@ -1,0 +1,17 @@
+{
+  "name": "DocScanner",
+  "short_name": "DocScanner",
+  "description": "Quét tài liệu bằng camera hoặc ảnh có sẵn: tự dò khung, nắn phẳng, làm sạch, xuất PDF.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f5f5",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
