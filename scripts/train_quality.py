@@ -207,10 +207,10 @@ def main():
     cand = np.unique(np.concatenate(list(sharp.values())))
     ok, bad = sharp[0], np.concatenate([sharp[s] for s in BLUR_SIGMAS if s >= 2])
     bal = [(np.mean(ok >= t) + np.mean(bad < t)) / 2 for t in cand]
-    blur_below = float(cand[int(np.argmax(bal))])
+    blur_below = round(float(cand[int(np.argmax(bal))]), 1)      # đúng giá trị ghi vào mô hình
     print(f"\nđộ nét (phương sai Laplacian) theo mức mờ sigma, trung vị: "
           + ", ".join(f"{s}: {np.median(sharp[s]):.0f}" for s in BLUR_SIGMAS))
-    print(f"ngưỡng mờ {blur_below:.0f}: ảnh gốc bị cảnh báo nhầm {np.mean(ok < blur_below):.1%}; "
+    print(f"ngưỡng mờ {blur_below:.1f}: ảnh gốc bị cảnh báo nhầm {np.mean(ok < blur_below):.1%}; "
           + ", ".join(f"sigma {s} bị bắt {np.mean(sharp[s] < blur_below):.1%}" for s in BLUR_SIGMAS[1:]))
     hcand = np.unique(np.concatenate(list(hf.values())))
     hbad = np.concatenate([hf[s] for s in BLUR_SIGMAS if s >= 2])
@@ -221,7 +221,7 @@ def main():
     model = {"features": FEATURES, "mean": mu.tolist(), "std": sd.tolist(),
              "coef": clf.coef_[0].tolist(), "intercept": float(clf.intercept_[0]),
              "reject_below": round(reject, 3), "warn_below": round(warn, 3),
-             "blur_below": round(blur_below, 1),
+             "blur_below": blur_below,
              "note": "Huấn luyện bằng scripts/train_quality.py trên tập dev."}
     if args.no_save:
         print("\nkhông ghi mô hình (--no-save)")

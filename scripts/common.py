@@ -2,7 +2,7 @@
 import json
 import os
 import sys
-from multiprocessing import Pool
+from multiprocessing import get_context
 from pathlib import Path
 
 import cv2
@@ -86,7 +86,8 @@ def score_quad(pred, lab):
 
 def run_pool(fn, tasks, workers=None, every=250, chunksize=2):
     """Chạy fn trên từng phần tử của tasks bằng nhiều tiến trình, giữ thứ tự kết quả."""
-    workers = workers or max(1, (os.cpu_count() or 2) // 2)
+    cpus = os.cpu_count() or 2
+    workers = workers or (cpus if cpus <= 4 else cpus // 2)
     out = []
     if workers == 1:
         for i, t in enumerate(tasks, 1):
@@ -94,7 +95,7 @@ def run_pool(fn, tasks, workers=None, every=250, chunksize=2):
             if i % every == 0:
                 print(f"  {i}/{len(tasks)}", flush=True)
         return out
-    with Pool(workers) as pool:
+    with get_context("spawn").Pool(workers) as pool:       # spawn: OpenCV đa luồng không an toàn với fork
         for i, r in enumerate(pool.imap(fn, tasks, chunksize=chunksize), 1):
             out.append(r)
             if i % every == 0:

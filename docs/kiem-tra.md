@@ -81,9 +81,9 @@ báo đúng 100.0%, cảnh báo nhầm 5.6%.
 | sigma (px) | 0 | 1 | 2 | 3 | 4 |
 |---|---:|---:|---:|---:|---:|
 | phương sai Laplacian | 317 | 34 | 6 | 3 | 2 |
-| bị cảnh báo mờ (ngưỡng 16) | 5.4% | 37.5% | 93.8% | 95.5% | 97.3% |
+| bị cảnh báo mờ (ngưỡng 15.6) | 5.4% | 38.4% | 93.8% | 95.5% | 97.3% |
 
-Ngưỡng 16 cân bằng tốt nhất giữa "ảnh gốc qua" và "ảnh mờ từ sigma 2 bị bắt" (độ chính xác cân
+Ngưỡng 15.6 cân bằng tốt nhất giữa "ảnh gốc qua" và "ảnh mờ từ sigma 2 bị bắt" (độ chính xác cân
 bằng 95.1%). Tỉ lệ năng lượng tần số cao trên phổ Fourier chỉ đạt 85.1% vì nền giấy có vân và
 nhiễu cũng đóng góp tần số cao.
 

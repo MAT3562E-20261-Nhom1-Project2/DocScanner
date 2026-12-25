@@ -23,7 +23,7 @@ hệ số (đặc trưng đã chuẩn hoá):
   area          -0.06
 
 độ nét (phương sai Laplacian) theo mức mờ sigma, trung vị: 0: 317, 1: 34, 2: 6, 3: 3, 4: 2
-ngưỡng mờ 16: ảnh gốc bị cảnh báo nhầm 5.4%; sigma 1 bị bắt 37.5%, sigma 2 bị bắt 93.8%, sigma 3 bị bắt 95.5%, sigma 4 bị bắt 97.3%
+ngưỡng mờ 15.6: ảnh gốc bị cảnh báo nhầm 5.4%; sigma 1 bị bắt 38.4%, sigma 2 bị bắt 93.8%, sigma 3 bị bắt 95.5%, sigma 4 bị bắt 97.3%
 so sánh: năng lượng tần số cao (FFT), cân bằng tốt nhất 85.1% so với phương sai Laplacian 95.1%
 
 không ghi mô hình (--no-save)

@@ -259,15 +259,14 @@ pip install matplotlib notebook
 jupyter notebook DocScanner.ipynb
 ```
 
-Chạy đủ (`QUICK = False`, mặc định trên máy) mất khoảng 90 phút trên CPU 6 nhân và cho đúng các số ở mục "Kịch bản thực nghiệm".
+Notebook chạy đủ mọi thực nghiệm trên tập dev, mất khoảng 90 phút trên CPU 6 nhân.
 
 **Chạy trên Google Colab**:
 
 1. Mở notebook bằng nút "Open In Colab" ở đầu trang.
-2. Muốn đo OCR thì bỏ dấu `#` trước dòng `!apt-get -qq install tesseract-ocr` ở ô code đầu tiên (mục 0); không có Tesseract thì phần OCR tự bỏ qua.
-3. Chọn Runtime > Run all. Ô cài đặt tự tải repo từ GitHub về; mục 1 tải bộ dữ liệu tự chụp từ Hugging Face Hub và SmartDoc 2015 từ bản phát hành của tác giả trên GitHub.
+2. Chọn Runtime > Run all. Ô cài đặt tự cài Tesseract và tải repo từ GitHub về; mục 1 tải bộ dữ liệu tự chụp từ Hugging Face Hub và SmartDoc 2015 từ bản phát hành của tác giả trên GitHub.
 
-Trên Colab notebook tự bật `QUICK = True`: các thực nghiệm nặng (bỏ từng phần, độ nhạy tham số, thử độ bền, SmartDoc, ghép điểm, OCR) chỉ chạy trên một phần tập dev, nên số lệch đôi chút so với các bảng trong README. Colab chỉ có 2 CPU nên vẫn chậm hơn nhiều so với máy 6 nhân. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc (khoảng 1.4 GB tải về).
+Colab chỉ có 2 CPU nên chạy hết mất nhiều giờ. Kết quả có thể lệch nhẹ giữa các máy vì phiên bản OpenCV và Tesseract khác nhau; các cột thời gian phụ thuộc CPU. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc (khoảng 1.4 GB tải về).
 
 ## Tổ chức thư mục
 
