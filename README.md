@@ -43,7 +43,7 @@ Trên tập dev:
 - **Nắn phẳng**: sai số tỉ lệ A4 0.69% khi tính tỉ lệ theo Zhang & He, so với 4.31% khi lấy trung bình hai cạnh. Với máy khác tiêu cự mặc định (SmartDoc), gộp tiêu cự từ 20 ảnh giảm sai số từ 2.46% xuống 0.94%.
 - **Vai trò của màu**: với giấy trắng trên nền trắng (SmartDoc nền 4), bộ dò đạt 93.8% khi dùng Lab và 21.9% khi chỉ dùng ảnh xám.
 - **Xoay chiều đọc**: HOG + SVM đúng 94.2% trên 112 ảnh x 4 hướng, Tesseract OSD 59.2%.
-- **OCR**: tỉ lệ lỗi ký tự của Tesseract giảm từ 55.9% trên ảnh chụp gốc xuống 11.3% sau khi nắn và làm sạch (20.2% khi dùng cả pipeline, góc từ bộ dò).
+- **OCR**: tỉ lệ lỗi ký tự của Tesseract giảm từ 55.9% trên ảnh chụp gốc xuống 11.3% sau khi nắn và làm sạch (20.5% khi dùng cả pipeline, góc từ bộ dò).
 
 ## Cuối kỳ so với giữa kỳ
 
@@ -266,7 +266,7 @@ Notebook chạy đủ mọi thực nghiệm trên tập dev, mất khoảng 90 p
 1. Mở notebook bằng nút "Open In Colab" ở đầu trang.
 2. Chọn Runtime > Run all. Ô cài đặt tự cài Tesseract và tải repo từ GitHub về; mục 1 tải bộ dữ liệu tự chụp từ Hugging Face Hub và SmartDoc 2015 từ bản phát hành của tác giả trên GitHub.
 
-Colab chỉ có 2 CPU nên chạy hết mất nhiều giờ. Kết quả có thể lệch nhẹ giữa các máy vì phiên bản OpenCV và Tesseract khác nhau; các cột thời gian phụ thuộc CPU. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc (khoảng 1.4 GB tải về).
+Colab chỉ có 2 CPU nên chạy hết mất khoảng 5.5 giờ. Kết quả có thể lệch nhẹ giữa các máy vì phiên bản OpenCV và Tesseract khác nhau; các cột thời gian phụ thuộc CPU. Đặt `USE_SMARTDOC = False` ở mục 1 để bỏ hẳn bộ SmartDoc (khoảng 1.4 GB tải về).
 
 ## Tổ chức thư mục
 
@@ -333,7 +333,7 @@ Ví dụ: `data/raw/receipts/D11_S3.jpg` là tờ hoá đơn D11 chụp ở mứ
 
 ## Kịch bản thực nghiệm
 
-Mọi so sánh và mọi tham số được chọn trên tập dev của hai bộ dữ liệu (112 ảnh tự chụp, 2042 ảnh SmartDoc). Tập test không dùng để chọn gì (mục "Tập test"). Kết quả ghi vào `outputs/`. Thời gian đo trên CPU AMD Ryzen 5 5625U.
+Mọi so sánh và mọi tham số được chọn trên tập dev của hai bộ dữ liệu (112 ảnh tự chụp, 2042 ảnh SmartDoc). Tập test không dùng để chọn gì (mục "Tập test"). Kết quả ghi vào `outputs/`. Số trên tập dev trong các bảng dưới đây là của lần chạy `DocScanner.ipynb` trên Google Colab (Python 3.13, OpenCV 5.1, Tesseract 5.3, CPU 2 luồng); tập test và 61 ảnh không có giấy khác loại chạy trên máy AMD Ryzen 5 5625U (OpenCV 5.0). Chạy ở môi trường khác, OCR và phép ghép điểm có thể lệch vài phần mười điểm.
 
 ### 1. Dò góc
 
@@ -383,7 +383,7 @@ python scripts/analyze_groups.py
 - Trung vị 7 x 7 không làm tăng tỉ lệ đạt so với không lọc, chỉ giảm lỗi góc trên ảnh tự chụp (0.93% xuống 0.68%). Kích thước phần tử cấu trúc gần như không ảnh hưởng.
 - Nhạy nhất là ngưỡng gradient, ngưỡng khoảng cách màu và ngưỡng của luật đường bao ngoài.
 
-Thí nghiệm bỏ từng phần của bộ dò (nguồn ứng viên, khớp lại cạnh, luật đường bao ngoài, các thành phần của điểm) và so ba cách tinh chỉnh góc (khớp cạnh, `cornerSubPix`, Harris) trong `docs/detect.md`. Thời gian khi chạy một tiến trình: bộ dò của dự án trung bình 253 ms/ảnh trên ảnh tự chụp và khoảng 300 ms/ảnh trên SmartDoc (tinh chỉnh dưới pixel thêm 7-12 ms), Canny + đường bao 3-4 ms, Hough 6-7 ms. Cả pipeline mất trung bình 466 ms/ảnh tự chụp.
+Thí nghiệm bỏ từng phần của bộ dò (nguồn ứng viên, khớp lại cạnh, luật đường bao ngoài, các thành phần của điểm) và so ba cách tinh chỉnh góc (khớp cạnh, `cornerSubPix`, Harris) trong `docs/detect.md`. Thời gian mỗi ảnh tự chụp khi chạy một tiến trình trên Colab: bộ dò của dự án trung bình 468 ms (tinh chỉnh dưới pixel thêm 12 ms), Canny + đường bao 6 ms, Hough 17 ms; cả pipeline 917 ms. Trên AMD Ryzen 5 5625U, cả pipeline mất 466 ms.
 
 ### 2. Thử độ bền
 
@@ -424,10 +424,10 @@ Sai số tỉ lệ A4 (tỉ lệ thật √2) trên nhóm A4 in, và hệ số b
 | bộ dò | trung bình hai cạnh | 4.59% | 13.7% | 5.61% |
 | bộ dò | **Zhang & He** | **1.01%** (trung vị 0.53%) | **1.0%** | **3.16%** |
 
-- **Đo bằng ghép điểm đặc trưng**: ảnh nắn được ghép với ảnh phẳng tham chiếu (ảnh gốc của tài liệu SmartDoc, hoặc ảnh S1 của cùng tờ), phép chiếu ước lượng bằng RANSAC cho biết ảnh nắn còn méo bao nhiêu mà không cần nhãn góc. ORB ghép được nhiều ảnh hơn SIFT (SmartDoc: 93.6% so với 84.6%), nhanh hơn khoảng 3 lần, sai số trung vị như nhau (khoảng 1.2-1.5% cạnh ngắn, phần lớn là sai số nền của cách đo).
+- **Đo bằng ghép điểm đặc trưng**: ảnh nắn được ghép với ảnh phẳng tham chiếu (ảnh gốc của tài liệu SmartDoc, hoặc ảnh S1 của cùng tờ), phép chiếu ước lượng bằng RANSAC cho biết ảnh nắn còn méo bao nhiêu mà không cần nhãn góc. ORB ghép được nhiều ảnh hơn SIFT (SmartDoc: 93.6% so với 85.1%), nhanh hơn khoảng 3.5 lần, sai số trung vị như nhau (khoảng 1.2-1.5% cạnh ngắn, phần lớn là sai số nền của cách đo).
 - **Bên trong trang**: sau khi nắn bằng góc bộ dò, các điểm trong trang lệch trung vị 0.99% bề rộng trang trên ảnh tự chụp và 0.84% trên SmartDoc; trang sách lệch nhiều nhất (1.87%).
 - **Tiêu cự**: mặc định 0.75 hợp với ảnh tự chụp; SmartDoc hợp với 0.85, dùng 0.75 thì sai số tỉ lệ là 2.39%. Tiêu cự chung gộp từ 20 ảnh cùng máy đưa sai số về 0.94% (góc bộ dò, so với 2.46%).
-- **Nội suy**: bậc ba cho CER 11.3%, láng giềng gần nhất 16.3%, song tuyến 11.5%, Lanczos 10.4% nhưng chậm hơn 2.4 lần.
+- **Nội suy**: bậc ba và song tuyến cùng cho CER 11.3% nhưng bậc ba giữ nét hơn 1.6 lần; láng giềng gần nhất 16.6%; Lanczos 10.6% nhưng chậm hơn bậc ba khoảng 4 lần.
 - **Khổ giấy**: khớp tỉ lệ về họ A (√2), Letter, Legal khi lệch dưới 2%. Với góc nhãn, mọi tờ A4 tự chụp được khớp đúng, chỉ 2/28 ảnh hoá đơn bị khớp nhầm.
 - **Chiều đọc** (448 lần thử: 112 ảnh x 4 hướng): HOG + SVM đúng 94.2%, hồ sơ chiếu 90.2%, Tesseract OSD 59.2%.
 
@@ -447,14 +447,14 @@ Tỉ lệ lỗi ký tự (CER) của Tesseract trên 36 ảnh dev có văn bản
 | ảnh đưa vào OCR | góc nhãn | cả pipeline (góc bộ dò, tự xoay) |
 |---|---:|---:|
 | ảnh chụp gốc | 55.9% | 55.9% |
-| đã nắn, chưa làm sạch | 31.5% | 36.9% |
-| `normalize` | 12.2% | 21.2% |
-| `normalize_gray` (= `auto` trên các trang này) | **11.3%** | **20.2%** |
-| `adaptive` | 23.8% | 32.0% |
-| `sauvola` | 24.7% | 32.6% |
-| `normalize_otsu` | 18.2% | 26.2% |
+| đã nắn, chưa làm sạch | 31.0% | 36.9% |
+| `normalize` | 12.4% | 20.8% |
+| `normalize_gray` (= `auto` trên các trang này) | **11.3%** | **20.5%** |
+| `adaptive` | 24.2% | 32.3% |
+| `sauvola` | 24.5% | 32.8% |
+| `normalize_otsu` | 18.2% | 26.1% |
 
-Nhị phân hoá trước làm OCR kém hơn ảnh xám đã khử nền, nên `auto` chọn giữa giữ màu và ảnh xám. Cả pipeline kém hơn góc nhãn chủ yếu vì một hoá đơn toàn chữ in hoa bị đoán ngược chiều đọc ở cả 4 ảnh; riêng A4 in, CER của cả pipeline là 9.1%. Bảng đủ 16 cách trong `docs/enhance.md`.
+Nhị phân hoá trước làm OCR kém hơn ảnh xám đã khử nền, nên `auto` chọn giữa giữ màu và ảnh xám. Cả pipeline kém hơn góc nhãn chủ yếu vì một hoá đơn toàn chữ in hoa bị đoán ngược chiều đọc ở cả 4 ảnh; riêng A4 in, CER của cả pipeline là 9.3%. Bảng đủ 16 cách trong `docs/enhance.md`.
 
 Trên ảnh tổng hợp có bóng, `normalize` giữ đúng nét chữ với F 99% khi bóng nhẹ và vừa, còn 56% khi bóng rất đậm; Sauvola giữ 97% ở mọi mức. `normalize` làm lệch màu hình in (Delta E 28.2, ảnh chưa làm sạch 16.4).
 
@@ -469,7 +469,7 @@ Kiểm chéo theo tài liệu trên dev, 623 ảnh có giấy:
 
 | ảnh không có giấy | số ảnh | ROC AUC | từ chối đúng / nhầm |
 |---|---:|---:|---:|
-| dải nền cắt từ hai bộ dữ liệu | 488 | 0.999 | 99.2% / 0.6% |
+| dải nền cắt từ hai bộ dữ liệu | 488 | 0.999 | 99.0% / 0.3% |
 | thêm 61 ảnh khác loại (hạt, đồng xu, phong cảnh...) | 549 | 0.994 | 92.0% / 1.0% |
 | riêng 61 ảnh khác loại | 61 | 0.957 | 39.3% / 1.0% |
 
@@ -520,8 +520,8 @@ Các bước khác:
 | chiều đọc đúng cả 4 hướng, HOG + SVM (SmartDoc, 103 ảnh x 4) | 85.9% | |
 | chiều đọc, hồ sơ chiếu / Tesseract OSD (SmartDoc) | 78.2% / 1.7% | |
 | kiểm tra ảnh ra (ảnh âm là dải nền): ROC AUC | 0.999 | 0.999 |
-| từ chối đúng ảnh không có giấy / từ chối nhầm ảnh có giấy | 98.4% / 0.7% | 99.2% / 0.6% |
-| ghép điểm ORB, SmartDoc, sai số góc trung vị: góc nhãn / góc bộ dò | 1.45% / 1.14% | 1.46% / 1.23% |
+| từ chối đúng ảnh không có giấy / từ chối nhầm ảnh có giấy | 98.4% / 0.7% | 99.0% / 0.3% |
+| ghép điểm ORB, SmartDoc, sai số góc trung vị: góc nhãn / góc bộ dò | 1.45% / 1.14% | 1.46% / 1.18% |
 
 - Tỉ lệ đạt trên test gần với trên dev (93.8% và 87.7%). Khoảng tin cậy 95% theo tờ là 89.6-100% (tự chụp, 12 tờ) và 85.5-89.8% (SmartDoc, 6 tờ).
 - Tập test đã chạy hai lần. Lần đầu, trước khi sửa cách tính độ lớn gradient trong bước khớp lại cạnh và cách trả điểm số, bộ dò đạt 93.8% và 87.5%. Lần hai chạy lại toàn bộ sau khi sửa; giữa hai lần không chỉnh tham số nào theo kết quả test.

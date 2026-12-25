@@ -259,23 +259,23 @@ Sai số góc tính theo phần trăm cạnh ngắn của ảnh tham chiếu; tv
 
 | bộ dữ liệu | góc từ | đặc trưng | ghép được | sai số tv | sai số tb | < 1% | < 2% | ms |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| tự chụp (84 ảnh) | nhãn | ORB | 100.0% | 1.33% | 2.69% | 31.0% | 78.6% | 192 |
-|  | nhãn | SIFT | 98.8% | 1.28% | 12.08% | 32.5% | 83.1% | 658 |
-|  | bộ dò | ORB | 100.0% | 1.37% | 2.89% | 15.5% | 72.6% | 190 |
-|  | bộ dò | SIFT | 97.6% | 1.35% | 2.32% | 17.1% | 73.2% | 640 |
-| SmartDoc (409 ảnh) | nhãn | ORB | 93.6% | 1.46% | 1.62% | 10.7% | 84.1% | 203 |
-|  | nhãn | SIFT | 84.6% | 1.42% | 1.74% | 11.6% | 90.8% | 687 |
-|  | bộ dò | ORB | 90.5% | 1.23% | 2.84% | 32.2% | 79.2% | 204 |
-|  | bộ dò | SIFT | 82.4% | 1.16% | 3.10% | 35.0% | 85.8% | 682 |
+| tự chụp (84 ảnh) | nhãn | ORB | 100.0% | 1.29% | 2.30% | 27.4% | 84.5% | 387 |
+|  | nhãn | SIFT | 97.6% | 1.22% | 1.54% | 31.7% | 84.1% | 1358 |
+|  | bộ dò | ORB | 100.0% | 1.38% | 7.29% | 19.0% | 72.6% | 390 |
+|  | bộ dò | SIFT | 98.8% | 1.39% | 3.75% | 18.1% | 72.3% | 1326 |
+| SmartDoc (409 ảnh) | nhãn | ORB | 93.6% | 1.46% | 1.55% | 13.3% | 85.4% | 409 |
+|  | nhãn | SIFT | 85.1% | 1.42% | 1.73% | 11.5% | 92.8% | 1380 |
+|  | bộ dò | ORB | 90.0% | 1.18% | 2.72% | 34.0% | 81.2% | 408 |
+|  | bộ dò | SIFT | 82.6% | 1.12% | 3.08% | 37.0% | 84.9% | 1377 |
 
 - **ORB hay SIFT:** độ chính xác của H gần như nhau (trung vị chênh dưới 0.1 điểm), nhưng ORB
-  ghép được nhiều ảnh hơn (SmartDoc: 93.6% so với 84.6%) và nhanh hơn khoảng 3 lần. Trung bình
-  của SIFT trên ảnh tự chụp (góc nhãn) bị kéo lên 12% bởi một vài lần RANSAC chọn nhầm phép chiếu.
+  ghép được nhiều ảnh hơn (SmartDoc: 93.6% so với 85.1%) và nhanh hơn khoảng 3.5 lần. Trung bình
+  trên ảnh tự chụp (góc bộ dò) bị kéo lên bởi vài lần RANSAC chọn nhầm phép chiếu, nên trung vị đáng tin hơn.
 - **Sai số nền của cách đo** khoảng 1.2-1.5% cạnh ngắn, kể cả khi nắn từ góc nhãn: giấy không
   phẳng hẳn, nhãn có sai số, và nội dung in ra không trùng tuyệt đối với ảnh gốc. Vì vậy số tuyệt
   đối chỉ dùng để so giữa các cách, không phải độ méo thật.
 - **Góc bộ dò so với góc nhãn:** trung vị gần như bằng nhau, trên SmartDoc góc bộ dò còn thấp
-  hơn (1.23% so với 1.46%). Phần lớn ảnh nắn từ góc bộ dò tốt ngang ảnh nắn từ góc nhãn; trung
+  hơn (1.18% so với 1.46%). Phần lớn ảnh nắn từ góc bộ dò tốt ngang ảnh nắn từ góc nhãn; trung
   bình cao hơn là do các ảnh bộ dò bắt sai hẳn (nền 5).
 
 ## Độ lệch bên trong trang (`scripts/page_distortion.py`)
@@ -289,12 +289,12 @@ mép từ 20% trở lên.
 | ảnh | góc từ | số ảnh | lệch trung vị | lệch, mức 95% | giữa trang | rìa trang | phần dư trung vị |
 |---|---|---:|---:|---:|---:|---:|---:|
 | tự chụp, tất cả | nhãn | 84 | 0.82% | 1.36% | 0.78% | 0.77% | 0.14% |
-| tự chụp, tất cả | bộ dò | 84 | 0.99% | 1.50% | 0.97% | 1.03% | 0.14% |
+| tự chụp, tất cả | bộ dò | 84 | 0.99% | 1.48% | 0.97% | 1.03% | 0.15% |
 | tự chụp, viết tay | bộ dò | 21 | 1.25% | 1.64% | 1.26% | 1.21% | 0.16% |
 | tự chụp, A4 in | bộ dò | 21 | 0.82% | 1.21% | 0.83% | 0.78% | 0.12% |
 | tự chụp, hoá đơn | bộ dò | 21 | 0.94% | 1.37% | 0.92% | 0.95% | 0.13% |
-| tự chụp, trang sách | bộ dò | 21 | 1.87% | 3.42% | 1.73% | 2.21% | 0.14% |
-| SmartDoc, tất cả | nhãn | 205 | 0.95% | 1.43% | 0.89% | 1.02% | 0.20% |
+| tự chụp, trang sách | bộ dò | 21 | 1.87% | 3.42% | 1.73% | 2.21% | 0.16% |
+| SmartDoc, tất cả | nhãn | 205 | 0.96% | 1.43% | 0.89% | 1.02% | 0.20% |
 | SmartDoc, tất cả | bộ dò | 205 | 0.84% | 1.32% | 0.76% | 0.96% | 0.20% |
 
 - Điểm bên trong trang lệch trung vị khoảng 1% bề rộng trang (khoảng 2 mm trên giấy A4).
@@ -308,12 +308,13 @@ bản chuẩn, góc nhãn, chuẩn hoá nền trên ảnh xám.
 
 | nội suy | PSNR 0° | PSNR 25° | PSNR 45° | độ nét 0° | 25° | 45° | CER | ms |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| láng giềng gần nhất | 18.61 | 18.29 | 17.80 | 1.39 | 1.06 | 0.81 | 16.3% | 2.8 |
-| song tuyến | 20.48 | 19.90 | 19.15 | 0.47 | 0.31 | 0.20 | 11.5% | 3.1 |
-| **bậc ba** (đang dùng) | 20.00 | 19.55 | 18.89 | 0.75 | 0.50 | 0.31 | 11.3% | 6.2 |
-| Lanczos | 19.85 | 19.44 | 18.79 | 0.85 | 0.56 | 0.35 | 10.4% | 14.9 |
+| láng giềng gần nhất | 18.61 | 18.29 | 17.80 | 1.39 | 1.06 | 0.81 | 16.6% | 3.3 |
+| song tuyến | 20.48 | 19.90 | 19.15 | 0.47 | 0.31 | 0.20 | 11.3% | 3.6 |
+| **bậc ba** (đang dùng) | 20.00 | 19.55 | 18.89 | 0.75 | 0.50 | 0.31 | 11.3% | 13.3 |
+| Lanczos | 19.85 | 19.44 | 18.79 | 0.85 | 0.56 | 0.35 | 10.6% | 56.5 |
 
 Song tuyến có PSNR cao nhất vì làm trơn nhiễu, nhưng làm mất nét nhiều nhất.
-Láng giềng gần nhất tạo răng cưa nên độ nét vượt ảnh gốc khi nhìn thẳng và OCR kém nhất. Lanczos cho
-CER thấp hơn bậc ba 0.9 điểm nhưng chậm hơn 2.4 lần; bậc ba là mức giữa.
+Láng giềng gần nhất tạo răng cưa nên độ nét vượt ảnh gốc khi nhìn thẳng và OCR kém nhất. Song tuyến
+và bậc ba có cùng CER, nhưng bậc ba giữ nét hơn 1.6 lần. Lanczos cho CER thấp hơn bậc ba 0.7 điểm nhưng
+chậm hơn khoảng 4 lần; bậc ba là mức giữa.
 `warp(..., interp=cv2.INTER_LANCZOS4)` đổi phép nội suy.

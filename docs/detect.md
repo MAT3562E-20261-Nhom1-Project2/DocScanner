@@ -51,9 +51,9 @@ Theo mức khó (tự chụp) và theo nền (SmartDoc):
 
 Theo nhóm tài liệu (tự chụp): viết tay 96.4%, A4 in 96.4%, hoá đơn 100.0%, trang sách 82.1%.
 
-Thời gian khi chạy một tiến trình (CPU AMD Ryzen 5 5625U): bộ dò của dự án trung bình 253 ms/ảnh
-trên ảnh tự chụp và khoảng 300 ms/ảnh trên SmartDoc, tinh chỉnh dưới pixel thêm 7-12 ms; Canny +
-đường bao 3-4 ms; Hough 6-7 ms.
+Thời gian trên ảnh tự chụp khi chạy một tiến trình (Google Colab, 2 luồng CPU): bộ dò của dự án trung
+bình 468 ms/ảnh, tinh chỉnh dưới pixel thêm 12 ms; Canny + đường bao 6 ms; Hough 17 ms. Trên CPU AMD
+Ryzen 5 5625U, bộ dò mất 253 ms/ảnh.
 
 ### Bỏ từng phần
 
@@ -262,14 +262,14 @@ python scripts/refine_eval.py --data smartdoc --every 2    # 1021 ảnh SmartDoc
 
 Lỗi góc tính theo phần trăm đường chéo ảnh; cột "ảnh đạt" chỉ tính các ảnh bộ dò đã đạt, vì
 tinh chỉnh chỉ có nghĩa khi tứ giác đã đúng chỗ; "tốt hơn" là tỉ lệ ảnh đạt có lỗi góc giảm.
-Cột ms là thời gian thêm cho mỗi ảnh khi chạy một tiến trình.
+Cột ms là thời gian thêm cho mỗi ảnh (tự chụp / SmartDoc) khi chạy hai tiến trình song song.
 
 | cách | tự chụp: lỗi tv | lỗi tb (ảnh đạt) | tốt hơn | SmartDoc: lỗi tv | lỗi tb (ảnh đạt) | tốt hơn | ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | không tinh chỉnh | 0.361 | 0.485 | | 0.175 | 0.200 | | |
-| **khớp cạnh** | 0.362 | 0.497 | 47.6% | **0.122** | **0.161** | **84.6%** | 8-10 |
-| cornerSubPix | 0.342 | 0.466 | 61.9% | 0.132 | 0.164 | 79.0% | 1 |
-| Harris | 0.332 | 0.448 | 65.7% | 0.197 | 0.220 | 39.5% | 1 |
+| **khớp cạnh** | 0.362 | 0.497 | 47.6% | **0.122** | **0.161** | **84.6%** | 19 / 27 |
+| cornerSubPix | 0.342 | 0.466 | 61.9% | 0.132 | 0.164 | 79.0% | 1 / 2 |
+| Harris | 0.332 | 0.448 | 65.7% | 0.197 | 0.220 | 39.5% | 2 / 3 |
 
 - Trên SmartDoc (ảnh 1920 px, mỗi pixel lúc dò bằng 3 pixel ảnh gốc), khớp cạnh giảm lỗi góc
   trung vị khoảng 30% và cải thiện 84.6% số ảnh; cornerSubPix đạt 0.132% và 79.0%.
@@ -327,7 +327,7 @@ Tỉ lệ đạt (%) trên ảnh tự chụp:
 | thu nhỏ, cạnh dài (px) | 640 | 50.9 | 20.5 | 93.8 |
 | thu nhỏ, cạnh dài (px) | 480 | 46.4 | 32.1 | 92.9 |
 | thu nhỏ, cạnh dài (px) | 320 | 45.5 | 38.4 | 92.0 |
-| xoay (độ) | 5 | 42.0 | 22.3 | 92.9 |
+| xoay (độ) | 5 | 42.0 | 21.4 | 92.9 |
 | xoay (độ) | 15 | 25.0 | 19.6 | 92.9 |
 | xoay (độ) | 30 | 22.3 | 27.7 | 91.1 |
 | xoay (độ) | 45 | 19.6 | 9.8 | 86.6 |

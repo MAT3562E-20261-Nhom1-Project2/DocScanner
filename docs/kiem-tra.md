@@ -60,11 +60,12 @@ Kiểm chéo 4 phần chia theo tài liệu (mỗi ảnh âm thêm là một nh�
 
 | ảnh âm | số ảnh | ROC AUC | AUC chỉ dùng điểm bộ dò | từ chối đúng / nhầm | cảnh báo đúng / nhầm |
 |---|---:|---:|---:|---:|---:|
-| chỉ dải nền cắt từ ảnh | 488 | 0.999 | 0.999 | 99.2% / 0.6% | 99.4% / 2.2% |
+| chỉ dải nền cắt từ ảnh | 488 | 0.999 | 0.999 | 99.0% / 0.3% | 99.4% / 1.9% |
 | dải nền và 61 ảnh khác loại | 549 | 0.994 | 0.986 | 92.0% / 1.0% | 97.3% / 5.0% |
 | riêng 61 ảnh khác loại | 61 | 0.957 | 0.887 | 39.3% / 1.0% | 78.7% / 5.0% |
 
-- Mô hình trong `src/quality_model.json` là mô hình ở hàng thứ hai, ngưỡng từ chối `p_doc` < 0.17,
+- Hai ngưỡng được chọn riêng cho từng loại ảnh âm: 0.50 và 0.80 khi chỉ dùng dải nền. Mô hình trong
+  `src/quality_model.json` là mô hình ở hàng thứ hai, ngưỡng từ chối `p_doc` < 0.17,
   ngưỡng cảnh báo `p_doc` < 0.74.
 - Với dải nền, riêng điểm của bộ dò đã đủ để tách. Bộ phân loại chỉ có ích thêm ở ảnh khác loại: AUC
   tăng từ 0.887 lên 0.957.
