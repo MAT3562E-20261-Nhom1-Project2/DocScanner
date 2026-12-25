@@ -68,10 +68,13 @@ def boot(rows, n=4000):
 
 
 def load(data, method, base, split="dev"):
-    rows = []
-    for it in load_items(data, split):
-        c = json.loads((base / f"{data}_{split}" / method / it["cat"] / (Path(it["key"]).stem + ".json"))
-                       .read_text(encoding="utf-8"))["corners"]
+    """Chấm lại các dự đoán đã lưu; ảnh chưa có dự đoán (khi chỉ dò trên một phần ảnh) được bỏ qua và báo số lượng."""
+    rows, items = [], load_items(data, split)
+    for it in items:
+        p = base / f"{data}_{split}" / method / it["cat"] / (Path(it["key"]).stem + ".json")
+        if not p.is_file():
+            continue
+        c = json.loads(p.read_text(encoding="utf-8"))["corners"]
         g, w, h = np.array(it["corners"], float), it["width"], it["height"]
         iou = 0.0 if c is None else quad_iou(c, g)
         out = (g < 0).any(1) | (g[:, 0] > w - 1) | (g[:, 1] > h - 1)
@@ -79,6 +82,10 @@ def load(data, method, base, split="dev"):
         rows.append(dict(key=it["key"], doc=f"{it['cat']}/{it['doc']}", cat=it["cat"], group=it["group"], iou=iou,
                          ok=iou >= 0.9, area=_area(g) / (w * h), tilt=tilt(g, (h, w)), out=out, dist=d,
                          vis=0.0 if c is None else visible_iou(c, g, w, h)))
+    if not rows:
+        raise SystemExit(f"chưa có dự đoán {method} cho {data} {split} trong {base}; chạy scripts/compare_detectors.py trước")
+    if len(rows) < len(items):
+        print(f"\n{data} {split}, {method}: chỉ có dự đoán cho {len(rows)}/{len(items)} ảnh")
     return rows
 
 
