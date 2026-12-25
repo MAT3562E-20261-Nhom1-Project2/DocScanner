@@ -1,0 +1,18 @@
+ĐANG DÙNG TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+
+selfcap: 36 ảnh, góc từ nhãn và từ bộ dò
+góc từ  đặc trưng   ghép được  sai số tv  sai số tb    < 1%    < 2%  cặp khớp     ms
+nhãn    orb            100.0%      1.41%      1.44%   11.1%   91.7%       526    247
+nhãn    sift           100.0%      1.38%      1.55%   13.9%   80.6%       628    760
+bộ dò   orb            100.0%      1.63%      3.15%   19.4%   61.1%       517    226
+bộ dò   sift           100.0%      1.63%      3.15%   19.4%   61.1%       618    764
+
+smartdoc: 103 ảnh, góc từ nhãn và từ bộ dò
+góc từ  đặc trưng   ghép được  sai số tv  sai số tb    < 1%    < 2%  cặp khớp     ms
+nhãn    orb             95.1%      1.45%      1.48%    7.1%   93.9%       246    220
+nhãn    sift            84.5%      1.41%      2.52%    5.7%   92.0%       120    743
+bộ dò   orb             91.3%      1.14%      4.29%   26.6%   85.1%       225    222
+bộ dò   sift            80.6%      1.12%      2.48%   31.3%   88.0%       116    722
+
+ghi vào outputs\warp_quality_test.csv
+(< 1%, < 2%: tỉ lệ trong số ảnh ghép được)

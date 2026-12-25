@@ -58,9 +58,65 @@ Sai số tỉ lệ A4 theo f, tính bằng `aspect_ratio(corners, shape, focal=f
 | sai số trung bình | 1.79% | 0.95% | **0.70%** | 0.89% | 1.76% | 2.75% | 1.07% |
 
 Khi chụp gần thẳng thì f gần như không ảnh hưởng tỉ lệ. Giá trị f chỉ quan trọng ở ảnh nghiêng,
-và f từ 0.70 đến 0.80 đều cho sai số trung bình dưới 1%. Các bảng ở mục dưới do `scripts/warp_all.py`
+và với ảnh tự chụp, f từ 0.70 đến 0.80 đều cho sai số trung bình dưới 1%. Các bảng ở mục dưới do `scripts/warp_all.py`
 đo, lấy tỉ lệ từ kích thước ảnh ra (đã làm tròn pixel), nên có thể chênh bảng này khoảng 0.01 điểm
 phần trăm.
+
+### Khi camera khác tiêu cự mặc định
+
+```bash
+python scripts/focal_eval.py
+```
+
+Dựng 4 góc của một tờ A4 chụp bằng camera có tiêu cự thật 0.75, rồi tính tỉ lệ với f sai:
+
+| độ nghiêng | f = 0.60 | 0.70 | **0.75** | 0.80 | 0.85 | 0.90 | 1.00 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0° | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% |
+| 15° | 1.21% | 0.43% | 0.00% | 0.46% | 0.95% | 1.46% | 2.57% |
+| 30° | 4.61% | 1.62% | 0.00% | 1.71% | 3.49% | 5.36% | 9.29% |
+| 45° | 9.45% | 3.28% | 0.00% | 3.39% | 6.87% | 10.45% | 17.85% |
+| 60° | 14.56% | 4.96% | 0.00% | 5.04% | 10.15% | 15.33% | 25.83% |
+
+Trên ảnh thật, tiêu cự tốt nhất của hai bộ dữ liệu khác nhau: khoảng 0.75 với ảnh tự chụp, 0.85 với
+khung hình video SmartDoc. Dùng 0.75 cho SmartDoc thì sai số tỉ lệ là 2.39%, dùng 0.85 còn 0.77%:
+
+| ảnh (góc nhãn) | f = 0.60 | 0.70 | 0.75 | 0.80 | 0.85 | 0.90 | 1.00 | riêng từng ảnh |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| tự chụp, 28 ảnh A4 | 1.79% | 0.95% | 0.70% | 0.89% | 1.29% | 1.76% | 2.75% | 1.07% |
+| SmartDoc, 2042 ảnh A4 | 5.54% | 3.48% | 2.39% | 1.33% | 0.77% | 1.49% | 3.94% | 2.02% |
+
+### Tiêu cự chung gộp từ nhiều ảnh cùng máy
+
+Ước lượng f từ một ảnh không ổn định, nhưng các ảnh chụp cùng một máy có chung f. `pooled_focal`
+tính f của từng ảnh theo công thức trên, rồi lấy trung vị có trọng số `sqrt(|n2z·n3z|)`: ảnh chụp
+gần thẳng có n2z, n3z gần 0 nên gần như không đóng góp. Đánh giá: lấy ngẫu nhiên n ảnh để ước lượng
+f, đo sai số tỉ lệ A4 trên các tờ khác, lặp 200 lần.
+
+| bộ dữ liệu | góc | số ảnh gộp | f trung vị | f 5-95% | sai số tỉ lệ | sai số, mức 95% | f = 0.75 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| tự chụp | nhãn | 5 | 0.80 | 0.64-1.10 | 1.43% | 3.84% | 0.70% |
+| tự chụp | nhãn | 10 | 0.79 | 0.65-1.10 | 1.20% | 3.69% | 0.70% |
+| tự chụp | nhãn | 20 | 0.80 | 0.76-0.82 | 0.87% | 1.14% | 0.70% |
+| tự chụp | nhãn | 50 | 0.79 | 0.77-0.80 | 0.86% | 1.14% | 0.70% |
+| tự chụp | bộ dò | 5 | 0.77 | 0.60-1.10 | 0.81% | 1.29% | 0.76% |
+| tự chụp | bộ dò | 10 | 0.76 | 0.60-0.96 | 0.71% | 1.15% | 0.76% |
+| tự chụp | bộ dò | 20 | 0.77 | 0.69-0.82 | 0.62% | 0.92% | 0.76% |
+| tự chụp | bộ dò | 50 | 0.76 | 0.73-0.79 | 0.68% | 1.67% | 0.76% |
+| SmartDoc | nhãn | 5 | 0.84 | 0.78-0.91 | 1.13% | 2.10% | 2.39% |
+| SmartDoc | nhãn | 10 | 0.85 | 0.80-0.89 | 0.95% | 1.51% | 2.39% |
+| SmartDoc | nhãn | 20 | 0.85 | 0.82-0.87 | 0.85% | 1.08% | 2.39% |
+| SmartDoc | nhãn | 50 | 0.85 | 0.83-0.86 | 0.79% | 1.02% | 2.39% |
+| SmartDoc | bộ dò | 5 | 0.84 | 0.65-0.91 | 1.56% | 4.89% | 2.46% |
+| SmartDoc | bộ dò | 10 | 0.85 | 0.75-0.90 | 1.22% | 2.48% | 2.46% |
+| SmartDoc | bộ dò | 20 | 0.85 | 0.80-0.87 | 0.94% | 1.52% | 2.46% |
+| SmartDoc | bộ dò | 50 | 0.85 | 0.82-0.86 | 0.83% | 1.30% | 2.46% |
+
+- SmartDoc: gộp 20 ảnh giảm sai số từ 2.46% xuống 0.94% (góc bộ dò).
+- Ảnh tự chụp: giá trị mặc định đã gần đúng nên gộp không cải thiện rõ; với 5-10 ảnh, kết quả còn
+  dao động và có thể kém hơn mặc định.
+- Vì vậy mặc định vẫn là 0.75. `scan_folder.py --shared-focal` gộp f từ cả thư mục khi có ít nhất 20
+  ảnh dùng được; `scan(..., focal=f)` và `warp(..., focal=f)` nhận giá trị f cho trước.
 
 ## Kết quả trên tập dev (112 ảnh)
 
@@ -87,10 +143,10 @@ Góc lấy từ bộ dò, tức pipeline thật:
 
 | cách tính | sai số A4 tb | trung vị | S1 | S2 | S3 | S4 | CV trong tài liệu |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| naive | 4.58% | 1.10% | 2.0% | 13.6% | 1.1% | 1.6% | 5.60% |
-| Zhang, f = 0.75 | 0.97% | 0.41% | 2.0% | 1.1% | 0.5% | 0.3% | 3.15% |
+| naive | 4.59% | 1.10% | 2.0% | 13.7% | 1.1% | 1.6% | 5.61% |
+| Zhang, f = 0.75 | 1.01% | 0.53% | 2.0% | 1.0% | 0.6% | 0.4% | 3.16% |
 
-Với góc bộ dò, trung vị còn 0.41%. Trung bình bị kéo lên bởi vài tứ giác sai, như D32_S1 (xem
+Với góc bộ dò, trung vị là 0.53%. Trung bình bị kéo lên bởi vài tứ giác sai, như D32_S1 (xem
 `docs/detect.md`), vì nắn đúng một tứ giác sai thì tỉ lệ vẫn sai.
 
 Chạy lại:
@@ -104,7 +160,7 @@ python scripts/warp_all.py --corners outputs/compare/selfcap_dev/detect --out ou
 
 - **Hoá đơn**: CV vẫn 5.9% vì bản thân tờ giấy thay đổi giữa các lần chụp: giấy mỏng, bị gập và nhăn. Lỗi này nằm ở tờ giấy, không phải ở cách tính.
 - **Xoay chiều đọc là bước riêng** (`src/orient.py`, mục dưới). `warp` vẫn đánh số góc theo vị trí trong ảnh, nên tự nó chưa xoay.
-- **Tiêu cự theo camera**, xem mục trên. Nếu ảnh có EXIF thì truyền `focal` thật vào.
+- **Tiêu cự theo camera**, xem mục trên. Nếu biết tiêu cự (EXIF) thì truyền `focal` vào; có nhiều ảnh cùng máy thì dùng `pooled_focal`.
 - **Giấy cong**: nắn từ 4 góc chỉ đúng với mặt phẳng. Trang sách cong ở gáy vẫn còn cong sau khi nắn.
 - **Góc ngoài khung**: phần ngoài ảnh gốc thành mảng đen, đúng như mong đợi.
 
@@ -169,10 +225,10 @@ nhóm khác (không biết khổ) càng ít bị khớp càng tốt.
 | nguồn góc, ngưỡng | A4 khớp đúng | sai số tỉ lệ A4 trước / sau | hoá đơn bị khớp |
 |---|---:|---:|---:|
 | tự chụp, góc nhãn, 2% | 100.0% | 0.70% / 0.00% | 7.1% |
-| tự chụp, góc bộ dò, 2% | 92.9% | 1.00% / 0.51% | 7.1% |
-| tự chụp, góc bộ dò, 3% | 92.9% | 1.00% / 0.51% | 32.1% |
+| tự chụp, góc bộ dò, 2% | 92.9% | 1.01% / 0.52% | 0.0% |
+| tự chụp, góc bộ dò, 3% | 96.4% | 1.01% / 0.41% | 32.1% |
 | SmartDoc, góc nhãn, 2% | 42.6% | 2.39% / 1.91% | |
-| SmartDoc, góc bộ dò, 2% | 37.2% | 6.14% / 5.73% | |
+| SmartDoc, góc bộ dò, 2% | 39.1% | 6.24% / 5.81% | |
 
 Ở ảnh tự chụp, ngưỡng 2% khớp đúng mọi tờ A4 từ góc nhãn mà chỉ khớp nhầm 2/28 hoá đơn. Ở
 SmartDoc, tỉ lệ đo được lệch √2 trung bình 2.4% ngay cả với góc nhãn. Đó là vì khung hình video
@@ -203,21 +259,61 @@ Sai số góc tính theo phần trăm cạnh ngắn của ảnh tham chiếu; tv
 
 | bộ dữ liệu | góc từ | đặc trưng | ghép được | sai số tv | sai số tb | < 1% | < 2% | ms |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| tự chụp (84 ảnh) | nhãn | ORB | 100.0% | 1.33% | 2.69% | 31.0% | 78.6% | 418 |
-| | nhãn | SIFT | 98.8% | 1.28% | 12.08% | 32.5% | 83.1% | 1110 |
-| | bộ dò | ORB | 100.0% | 1.38% | 2.91% | 14.3% | 73.8% | 426 |
-| | bộ dò | SIFT | 98.8% | 1.39% | 4.09% | 18.1% | 73.5% | 1073 |
-| SmartDoc (409 ảnh) | nhãn | ORB | 93.6% | 1.46% | 1.62% | 10.7% | 84.1% | 451 |
-| | nhãn | SIFT | 84.6% | 1.42% | 1.74% | 11.6% | 90.8% | 1095 |
-| | bộ dò | ORB | 89.5% | 1.22% | 3.12% | 30.6% | 79.0% | 457 |
-| | bộ dò | SIFT | 81.7% | 1.17% | 3.69% | 33.2% | 84.1% | 1092 |
+| tự chụp (84 ảnh) | nhãn | ORB | 100.0% | 1.33% | 2.69% | 31.0% | 78.6% | 192 |
+|  | nhãn | SIFT | 98.8% | 1.28% | 12.08% | 32.5% | 83.1% | 658 |
+|  | bộ dò | ORB | 100.0% | 1.37% | 2.89% | 15.5% | 72.6% | 190 |
+|  | bộ dò | SIFT | 97.6% | 1.35% | 2.32% | 17.1% | 73.2% | 640 |
+| SmartDoc (409 ảnh) | nhãn | ORB | 93.6% | 1.46% | 1.62% | 10.7% | 84.1% | 203 |
+|  | nhãn | SIFT | 84.6% | 1.42% | 1.74% | 11.6% | 90.8% | 687 |
+|  | bộ dò | ORB | 90.5% | 1.23% | 2.84% | 32.2% | 79.2% | 204 |
+|  | bộ dò | SIFT | 82.4% | 1.16% | 3.10% | 35.0% | 85.8% | 682 |
 
 - **ORB hay SIFT:** độ chính xác của H gần như nhau (trung vị chênh dưới 0.1 điểm), nhưng ORB
-  ghép được nhiều ảnh hơn (SmartDoc: 93.6% so với 84.6%) và nhanh hơn khoảng 2.5 lần. Trung bình
-  của SIFT trên ảnh tự chụp bị kéo lên 12% bởi một vài lần RANSAC chọn nhầm phép chiếu.
+  ghép được nhiều ảnh hơn (SmartDoc: 93.6% so với 84.6%) và nhanh hơn khoảng 3 lần. Trung bình
+  của SIFT trên ảnh tự chụp (góc nhãn) bị kéo lên 12% bởi một vài lần RANSAC chọn nhầm phép chiếu.
 - **Sai số nền của cách đo** khoảng 1.2-1.5% cạnh ngắn, kể cả khi nắn từ góc nhãn: giấy không
   phẳng hẳn, nhãn có sai số, và nội dung in ra không trùng tuyệt đối với ảnh gốc. Vì vậy số tuyệt
   đối chỉ dùng để so giữa các cách, không phải độ méo thật.
 - **Góc bộ dò so với góc nhãn:** trung vị gần như bằng nhau, trên SmartDoc góc bộ dò còn thấp
-  hơn (1.22% so với 1.46%). Phần lớn ảnh nắn từ góc bộ dò tốt ngang ảnh nắn từ góc nhãn; trung
+  hơn (1.23% so với 1.46%). Phần lớn ảnh nắn từ góc bộ dò tốt ngang ảnh nắn từ góc nhãn; trung
   bình cao hơn là do các ảnh bộ dò bắt sai hẳn (nền 5).
+
+## Độ lệch bên trong trang (`scripts/page_distortion.py`)
+
+Bốn góc đúng chưa bảo đảm nội dung bên trong nằm đúng chỗ. Với các cặp điểm ORB ở trên, đặt ảnh nắn
+chồng lên ảnh tham chiếu chỉ bằng phép co giãn theo hai chiều rồi đo khoảng cách từng cặp điểm, tính
+theo phần trăm bề rộng trang. *Phần dư* là khoảng cách còn lại khi cho phép thêm một phép chiếu tốt
+nhất, tức là phần do giấy cong, méo ống kính và sai số định vị điểm. *Giữa trang* là các điểm cách
+mép từ 20% trở lên.
+
+| ảnh | góc từ | số ảnh | lệch trung vị | lệch, mức 95% | giữa trang | rìa trang | phần dư trung vị |
+|---|---|---:|---:|---:|---:|---:|---:|
+| tự chụp, tất cả | nhãn | 84 | 0.82% | 1.36% | 0.78% | 0.77% | 0.14% |
+| tự chụp, tất cả | bộ dò | 84 | 0.99% | 1.50% | 0.97% | 1.03% | 0.14% |
+| tự chụp, viết tay | bộ dò | 21 | 1.25% | 1.64% | 1.26% | 1.21% | 0.16% |
+| tự chụp, A4 in | bộ dò | 21 | 0.82% | 1.21% | 0.83% | 0.78% | 0.12% |
+| tự chụp, hoá đơn | bộ dò | 21 | 0.94% | 1.37% | 0.92% | 0.95% | 0.13% |
+| tự chụp, trang sách | bộ dò | 21 | 1.87% | 3.42% | 1.73% | 2.21% | 0.14% |
+| SmartDoc, tất cả | nhãn | 205 | 0.95% | 1.43% | 0.89% | 1.02% | 0.20% |
+| SmartDoc, tất cả | bộ dò | 205 | 0.84% | 1.32% | 0.76% | 0.96% | 0.20% |
+
+- Điểm bên trong trang lệch trung vị khoảng 1% bề rộng trang (khoảng 2 mm trên giấy A4).
+- Trang sách lệch nhiều nhất (1.87%, mức 95% là 3.42%), do trang cong ở gáy và lỗi góc của bộ dò.
+
+## Chọn phép nội suy (`scripts/interp_eval.py`)
+
+Chiếu 24 ảnh gốc của SmartDoc dev thành ảnh chụp nghiêng 0, 25, 45 độ rồi nắn lại, so với ảnh gốc.
+Độ nét là phương sai Laplacian chia cho giá trị của ảnh gốc. CER đo trên 36 ảnh tự chụp dev có văn
+bản chuẩn, góc nhãn, chuẩn hoá nền trên ảnh xám.
+
+| nội suy | PSNR 0° | PSNR 25° | PSNR 45° | độ nét 0° | 25° | 45° | CER | ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| láng giềng gần nhất | 18.61 | 18.29 | 17.80 | 1.39 | 1.06 | 0.81 | 16.3% | 2.8 |
+| song tuyến | 20.48 | 19.90 | 19.15 | 0.47 | 0.31 | 0.20 | 11.5% | 3.1 |
+| **bậc ba** (đang dùng) | 20.00 | 19.55 | 18.89 | 0.75 | 0.50 | 0.31 | 11.3% | 6.2 |
+| Lanczos | 19.85 | 19.44 | 18.79 | 0.85 | 0.56 | 0.35 | 10.4% | 14.9 |
+
+Song tuyến có PSNR cao nhất vì làm trơn nhiễu, nhưng làm mất nét nhiều nhất.
+Láng giềng gần nhất tạo răng cưa nên độ nét vượt ảnh gốc khi nhìn thẳng và OCR kém nhất. Lanczos cho
+CER thấp hơn bậc ba 0.9 điểm nhưng chậm hơn 2.4 lần; bậc ba là mức giữa.
+`warp(..., interp=cv2.INTER_LANCZOS4)` đổi phép nội suy.

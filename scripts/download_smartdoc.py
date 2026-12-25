@@ -186,15 +186,33 @@ def write_split(out):
     return split
 
 
+OWN_FILE = re.compile(r"[a-z]+\d{3}(_bg\d{2}_f\d{4})?\.(jpg|json|png)")
+
+
+def foreign_files(out):
+    """Các file trong raw/, annotations/, models/ không phải do kịch bản này tạo ra."""
+    return [p for sub in ("raw", "annotations", "models") for p in (out / sub).rglob("*")
+            if p.is_file() and not OWN_FILE.fullmatch(p.name)]
+
+
 def main():
     ap = argparse.ArgumentParser(description="Tải SmartDoc 2015 Challenge 1 về data/smartdoc")
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "smartdoc")
     ap.add_argument("--download-dir", type=Path, default=ROOT / "outputs" / "smartdoc_download")
     ap.add_argument("--step", type=int, default=10, help="lấy khung 1, 1+step, 1+2*step, ...")
+    ap.add_argument("--force", action="store_true",
+                    help="dựng lại cả khi thư mục đích có file lạ (các file đó sẽ bị xoá)")
     args = ap.parse_args()
+
+    foreign = foreign_files(args.out)
+    if foreign and not args.force:
+        raise SystemExit(f"{args.out} có {len(foreign)} file không do kịch bản này tạo, ví dụ {foreign[0]}.\n"
+                         "Dựng lại sẽ xoá raw/, annotations/ và models/ trong thư mục đó. Chuyển các file "
+                         "này đi nơi khác, chọn --out khác, hoặc thêm --force.")
 
     frames = fetch("frames.tar.gz", args.download_dir)
     models = fetch("models.tar.gz", args.download_dir)
+    print(f"dựng lại raw/, annotations/, models/ trong {args.out} (bản cũ bị thay)")
     for sub in ("raw", "annotations", "models"):
         shutil.rmtree(args.out / sub, ignore_errors=True)
     n = build_frames(frames, args.out, args.step)

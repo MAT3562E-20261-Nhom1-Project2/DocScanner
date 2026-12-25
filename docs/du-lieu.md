@@ -47,11 +47,11 @@ Chia theo tài liệu, seed 67, trong `data/split.json`:
 - **dev:** 28 tờ, 112 ảnh.
 - **test:** 12 tờ, 48 ảnh, mỗi nhóm 3 tờ.
 
-Tập test chỉ chạy một lần ở lần đo cuối, không chỉnh tham số theo điểm test.
+Không chỉnh tham số theo điểm test. Tập test đã chạy hai lần, xem `docs/detect.md`, mục "Kết quả trên tập test".
 
 ## Kết quả trên tập dev
 
-Bộ dò `src/detect.py` đạt 93.8% (IoU >= 0.90), IoU trung bình 0.969, trung vị 0.980.
+Bộ dò `src/detect.py` đạt 93.8% (IoU >= 0.90), IoU trung bình 0.969, trung vị 0.979.
 
 | mức | S1 | S2 | S3 | S4 |
 |---|---|---|---|---|
@@ -65,6 +65,10 @@ Theo nhóm tài liệu:
 | handwritten | 96.4% |
 | printed_a4 | 96.4% |
 | textbook_pages | 82.1% |
+
+Mức khó mô tả điều kiện chụp, không phải một đại lượng đo được: S3 của tờ D31 chiếm 66% khung hình
+trong khi S4 của nó chỉ chiếm 15%. Kết quả theo diện tích và độ nghiêng đo từ nhãn, cùng khoảng tin
+cậy theo tờ, ở `docs/detect.md`. Mỗi góc do một người gán nên chưa biết độ bất định của nhãn.
 
 Tham số của bộ dò được chọn trên tập dev. So sánh với các cách khác trong `docs/detect.md`.
 
@@ -92,6 +96,9 @@ ICDAR 2015. Giấy phép CC BY 4.0. Nguồn: https://github.com/jchazalon/smartd
 ```bash
 python scripts/download_smartdoc.py          # tải 2 archive (khoảng 1.4 GB), kiểm tra sha256, dựng data/smartdoc/
 ```
+
+Script chỉ xoá và dựng lại `data/smartdoc/` khi thư mục đó do chính nó tạo; gặp file lạ thì dừng và liệt
+kê, thêm `--force` mới xoá.
 
 - **Nội dung:** 30 tờ A4 in thuộc 6 loại (datasheet, letter, magazine, paper, patent, tax),
   mỗi loại 5 tờ. Mỗi tờ được quay một đoạn video ngắn bằng máy tính bảng cầm tay, khung hình

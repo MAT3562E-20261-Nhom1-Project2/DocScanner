@@ -19,6 +19,29 @@ WORK = 640          # cạnh dài của ảnh dùng để dò: đủ chi tiết 
 INTERIOR_AB = 10.0  # lệch sắc màu (a, b) tối đa giữa phía trong các cạnh của cùng tờ giấy
 OUTER_MIN_L = 0.6   # phần nới thêm theo luật đường bao ngoài phải sáng ít nhất chừng này so với giấy
 
+# Các tham số chọn theo kinh nghiệm trên tập dev; độ nhạy của từng tham số đo bằng
+# scripts/sensitivity.py, bảng kết quả trong docs/detect.md.
+MEDIAN_K = 7            # cạnh kernel lọc trung vị trên ảnh cạnh dài WORK
+CANNY = (30, 90)        # hai ngưỡng của Canny
+WHITE_C = 2.0           # độ trắng = L - WHITE_C * chroma
+PALE_C = 4.0            # độ nhạt màu = 255 - PALE_C * chroma; cũng là hệ số khuếch đại chroma cho Canny
+MASK_K = 7              # cạnh phần tử cấu trúc khi mở rồi đóng mặt nạ Otsu
+EDGE_CLOSE = (3, 7)     # cạnh phần tử cấu trúc khi đóng ảnh biên Canny
+INK_K = 9               # cạnh phần tử cấu trúc của phép black-hat tìm nét mực
+KERNEL = cv2.MORPH_RECT # hình dạng các phần tử cấu trúc ở trên
+GRAD_MIN = 7.0          # gradient tối thiểu để một điểm dọc cạnh được tính là có biên
+DELTA_FULL = 14.0       # khoảng cách màu hai bên cạnh đủ để được điểm tối đa
+COV_WEIGHT = 0.55       # trọng số của tỉ lệ điểm có biên, phần còn lại là khoảng cách màu
+KEEP_REFINED = 0.93     # nhận tứ giác đã khớp lại nếu điểm không kém hơn chừng này lần
+OUTER_SCORE = 0.85      # tứ giác bao ngoài phải đạt ít nhất chừng này lần điểm cao nhất
+
+# Các lựa chọn chỉ để so sánh; bộ dò dùng giá trị ghi ở đây.
+PREFILTER = "median"    # "median", "gauss" hoặc "none"
+SPACE = "lab"           # "lab", "l" (chỉ kênh L) hoặc "gray" (ảnh xám)
+CHROMA_PLANES = True    # dùng độ trắng, độ nhạt màu và Canny trên chroma
+COLOR_GRAD = True       # gradient trên cả ba kênh Lab, không thì chỉ kênh L
+REFINE_RANSAC = True    # khớp lại cạnh bằng RANSAC rồi bình phương nhỏ nhất, không thì chỉ bình phương nhỏ nhất
+
 
 def order_corners(pts):
     """Sắp 4 điểm theo thứ tự trên-trái, trên-phải, dưới-phải, dưới-trái."""
@@ -41,10 +64,21 @@ class Feats:
         self.color_term = color_term
         # Có phạt cạnh mà phía trong khác màu phía trong các cạnh khác hay không.
         self.interior_term = interior_term
-        # Lọc trung vị xoá nét chữ và đường kẻ mảnh nhưng giữ nguyên mép tờ giấy,
-        # vì mép giấy là một bậc thang sáng tối lớn còn nét chữ chỉ rộng vài pixel.
-        med = cv2.medianBlur(small, 7)
+        # Lọc trung vị xoá phần lớn nét chữ và đường kẻ mảnh (rộng vài pixel) mà ít làm nhoè
+        # mép giấy thẳng. Góc nhọn và mép tương phản thấp vẫn có thể bị lệch một chút.
+        if PREFILTER == "median":
+            med = cv2.medianBlur(small, MEDIAN_K)
+        elif PREFILTER == "gauss":
+            med = cv2.GaussianBlur(small, (MEDIAN_K, MEDIAN_K), 0)
+        else:
+            med = small
+        # Lab 8 bit của OpenCV: L nằm trong 0-255 (gấp 2,55 lần L* của CIE), a và b dời
+        # thêm 128. Khoảng cách màu trên ảnh này vì thế coi trọng độ sáng hơn Delta E CIE76.
         lab = cv2.cvtColor(med, cv2.COLOR_BGR2LAB).astype(np.float32)
+        if SPACE != "lab":
+            if SPACE == "gray":
+                lab[..., 0] = cv2.cvtColor(med, cv2.COLOR_BGR2GRAY)
+            lab[..., 1:] = 128
         self.lab = lab
         self.lab_ch = np.moveaxis(lab, -1, 0)
         self.chroma = np.hypot(lab[..., 1] - 128, lab[..., 2] - 128)
@@ -52,19 +86,23 @@ class Feats:
         # Gradient màu: Sobel trên cả 3 kênh Lab, nên mép hoá đơn trắng trên nền
         # tím nhạt vẫn hiện ra dù độ sáng hai bên gần như bằng nhau.
         sm = cv2.GaussianBlur(lab, (0, 0), 1.2)
-        self.gx = np.stack([cv2.Sobel(sm[..., c], cv2.CV_32F, 1, 0, ksize=3) for c in range(3)]) / 4
-        self.gy = np.stack([cv2.Sobel(sm[..., c], cv2.CV_32F, 0, 1, ksize=3) for c in range(3)]) / 4
+        channels = range(3) if COLOR_GRAD else (0,)
+        self.gx = np.stack([cv2.Sobel(sm[..., c], cv2.CV_32F, 1, 0, ksize=3) for c in channels]) / 4
+        self.gy = np.stack([cv2.Sobel(sm[..., c], cv2.CV_32F, 0, 1, ksize=3) for c in channels]) / 4
 
         gray = cv2.cvtColor(med, cv2.COLOR_BGR2GRAY)
         self.gray = gray
-        ch8 = np.clip(self.chroma * 4, 0, 255).astype(np.uint8)
-        self.edges = cv2.bitwise_or(cv2.Canny(gray, 30, 90), cv2.Canny(ch8, 30, 90))
+        self.edges = cv2.Canny(gray, *CANNY)
+        if CHROMA_PLANES:
+            ch8 = np.clip(self.chroma * PALE_C, 0, 255).astype(np.uint8)
+            self.edges = cv2.bitwise_or(self.edges, cv2.Canny(ch8, *CANNY))
 
-        # Phép đóng lấp các nét tối nhỏ hơn kernel, nên lấy ảnh sau phép đóng trừ ảnh gốc
-        # thì chỉ còn lại nét chữ in. Dùng để nhận ra một vùng có chữ, tức là vẫn còn là
-        # giấy, dù màu đã đổi vì bóng.
+        # Phép đóng lấp các nét tối nhỏ hơn kernel, nên ảnh sau phép đóng trừ ảnh gốc (black-hat)
+        # giữ lại các cấu trúc tối và mảnh: chủ yếu là nét chữ, nhưng cũng có thể là vân gỗ,
+        # đường kẻ hay nếp gấp. Vì vậy chỉ dùng mật độ tương đối giữa các vùng, xem
+        # added_part_is_paper.
         g0 = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-        closed = cv2.morphologyEx(g0, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9)))
+        closed = cv2.morphologyEx(g0, cv2.MORPH_CLOSE, cv2.getStructuringElement(KERNEL, (INK_K, INK_K)))
         self.ink = cv2.subtract(closed, g0) > 20
 
 
@@ -190,9 +228,9 @@ def region_candidates(F):
     """
     out = []
     L = F.lab[..., 0]
-    whiteness = np.clip(L - 2.0 * F.chroma, 0, 255)
-    planes = [L, whiteness, np.clip(255 - 4 * F.chroma, 0, 255)]
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    whiteness = np.clip(L - WHITE_C * F.chroma, 0, 255)
+    planes = [L, whiteness, np.clip(255 - PALE_C * F.chroma, 0, 255)] if CHROMA_PLANES else [L]
+    k = cv2.getStructuringElement(KERNEL, (MASK_K, MASK_K))
     min_area = 0.02 * F.h * F.w
     for p in planes:
         p8 = cv2.GaussianBlur(p.astype(np.uint8), (5, 5), 0)
@@ -213,9 +251,9 @@ def edge_candidates(F):
     8 đường bao có hình chữ nhật bao quanh lớn nhất."""
     out = []
     min_area = 0.02 * F.h * F.w
-    for ksz in (3, 7):
+    for ksz in EDGE_CLOSE:
         e = cv2.morphologyEx(F.edges, cv2.MORPH_CLOSE,
-                             cv2.getStructuringElement(cv2.MORPH_RECT, (ksz, ksz)))
+                             cv2.getStructuringElement(KERNEL, (ksz, ksz)))
         cnts, _ = cv2.findContours(e, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
         # Đường biên Canny thường hở nên diện tích bên trong không có nghĩa. Xếp theo
         # diện tích hình chữ nhật bao quanh các điểm của nó.
@@ -418,7 +456,7 @@ def side_stats(a, b, F, nrm):
         gx = sample(F.gx, px + nx * d, py + ny * d)
         gy = sample(F.gy, px + nx * d, py + ny * d)
         best = np.maximum(best, np.sqrt(((gx * nx + gy * ny) ** 2).sum(0)))
-    cov = float((best > 7.0).mean())
+    cov = float((best > GRAD_MIN).mean())
 
     # màu hai bên mép: phía trong là giấy, phía ngoài là nền, phải khác nhau
     ins = np.concatenate([sample(F.lab_ch, px - nx * k, py - ny * k) for k in (4, 7)], 1)
@@ -475,7 +513,8 @@ def quad_score(q, F):
             sides.append(0.35)
             continue
         cov, de, inner[i] = st
-        sides.append(0.55 * cov + 0.45 * min(de / 14.0, 1.0) if F.color_term else cov)
+        sides.append(COV_WEIGHT * cov + (1 - COV_WEIGHT) * min(de / DELTA_FULL, 1.0)
+                     if F.color_term else cov)
     # Phía trong của cả 4 cạnh đều là giấy nên phải cùng sắc màu. Cạnh nào mà phía trong
     # khác hẳn phía trong các cạnh còn lại thì có lẽ đã lấy nhầm mép bàn bên ngoài tờ giấy.
     if F.interior_term and len(inner) >= 3:
@@ -520,10 +559,12 @@ def fit_side(a, b, F):
         return None
     px, py = ex[sel].astype(np.float64), ey[sel].astype(np.float64)
 
-    # chỉ giữ điểm có hướng gradient vuông góc với cạnh, loại nét chữ và mép bàn tay
-    gx = sample(F.gx, px, py).sum(0)
-    gy = sample(F.gy, px, py).sum(0)
-    ok = np.abs(gx * nrm[0] + gy * nrm[1]) / (np.hypot(gx, gy) + 1e-6) > 0.85
+    # Chỉ giữ điểm có hướng gradient vuông góc với cạnh, loại nét chữ và mép bàn tay: tỉ lệ
+    # năng lượng gradient nằm theo pháp tuyến, cộng bình phương trên các kênh như side_stats.
+    # Không cộng thẳng gradient các kênh vì L tăng mà a giảm thì chúng triệt tiêu nhau.
+    gx, gy = sample(F.gx, px, py), sample(F.gy, px, py)
+    along = ((gx * nrm[0] + gy * nrm[1]) ** 2).sum(0)
+    ok = np.sqrt(along / ((gx ** 2 + gy ** 2).sum(0) + 1e-6)) > 0.85
     px, py = px[ok], py[ok]
     if len(px) < max(15, 0.2 * L):
         return None
@@ -531,6 +572,8 @@ def fit_side(a, b, F):
     # RANSAC chọn đường có nhiều điểm nằm sát nhất, nên ngón tay hay bóng cắt ngang
     # cạnh chỉ là vài điểm lạc, không kéo lệch được đường.
     pts = np.stack([px, py], 1)
+    if not REFINE_RANSAC:
+        return lstsq_line(pts, a, u)
     r = ransac_line(pts, 1.5, np.random.default_rng(0), 80, 0.1 * L)
     if r is None or r[0].sum() < max(15, 0.25 * L):
         return None
@@ -666,7 +709,7 @@ SOURCES = ("region", "edge", "line")
 
 def detect_with_score(bgr, sources=SOURCES, use_refine=True, use_outer=True, color_term=True,
                       interior_term=True):
-    """Như detect, trả về thêm điểm của tứ giác được chọn: (corners, score).
+    """Như detect, trả về thêm điểm quad_score của chính tứ giác được trả về: (corners, score).
 
     Không dựng được tứ giác nào thì trả về (None, 0.0).
     Các tham số còn lại chỉ để thử bỏ từng phần của bộ dò, mặc định dùng đủ:
@@ -705,7 +748,7 @@ def detect_with_score(bgr, sources=SOURCES, use_refine=True, use_outer=True, col
         rs = quad_score(ref, F)
         # bản đã khớp đường thẳng chính xác hơn về vị trí, nên vẫn ưu tiên nó
         # khi điểm chỉ kém bản gốc một chút
-        pool.append((ref, max(rs, sc)) if rs >= 0.93 * sc else (q, sc))
+        pool.append((ref, max(rs, sc)) if rs >= KEEP_REFINED * sc else (q, sc))
     if not use_refine:
         pool = [(q, sc) for sc, q in scored[:6]]
     pool.sort(key=lambda x: -x[1])
@@ -715,7 +758,7 @@ def detect_with_score(bgr, sources=SOURCES, use_refine=True, use_outer=True, col
     # Có tứ giác to hơn ôm trọn cái đang chọn mà điểm không kém nhiều thì lấy cái to.
     ba = abs(cv2.contourArea(best.astype(np.float32)))
     for q, sc in pool[1:] if use_outer else []:
-        if sc < 0.85 * bs:
+        if sc < OUTER_SCORE * bs:
             break
         qa = abs(cv2.contourArea(q.astype(np.float32)))
         if qa < 1.08 * ba:
@@ -730,4 +773,6 @@ def detect_with_score(bgr, sources=SOURCES, use_refine=True, use_outer=True, col
                 and all(along_short_side(best, i, q) for i in moved) \
                 and added_part_is_paper(best, q, F):
             best, ba = q, qa
-    return best / s, bs
+    # Điểm dùng để xếp hạng ở trên có thể là của bản chưa khớp lại hoặc của tứ giác bên trong,
+    # nên chấm lại đúng tứ giác được trả về.
+    return best / s, quad_score(best, F)

@@ -21,12 +21,16 @@ def _check(bgr):
         raise ValueError("Ảnh không được rỗng")
 
 
-def _normalize(bgr):
-    """Chia ảnh cho nền ước lượng được để khử bóng và ám màu, giữ nguyên kích thước và số kênh."""
+def _normalize(bgr, common=False):
+    """Chia ảnh cho nền ước lượng được để khử bóng và ám màu, giữ nguyên kích thước và số kênh.
+
+    common=True: chia cả ba kênh cho cùng một nền ước lượng trên ảnh xám. Cách này chỉ khử
+    bóng, không khử ám màu; dùng để so sánh trong scripts/enhance_quality.py.
+    """
     # Ước lượng trên ảnh nhỏ để chi phí không tăng quá nhanh với ảnh độ phân giải cao.
     h, w = bgr.shape[:2]
     scale = min(1.0, 1000.0 / max(h, w))
-    small = cv2.resize(bgr, (max(1, round(w * scale)), max(1, round(h * scale))),
+    small = cv2.resize(_gray(bgr) if common else bgr, (max(1, round(w * scale)), max(1, round(h * scale))),
                        interpolation=cv2.INTER_AREA)
     k = min(51, max(3, round(min(small.shape[:2]) * 0.035) | 1))
     # Phép đóng lấp các nét chữ tối; làm mờ tiếp để lấy nền và ánh sáng thay vì nét chữ.
@@ -35,13 +39,15 @@ def _normalize(bgr):
                                   borderType=cv2.BORDER_REPLICATE)
     # Chia từng kênh còn khử được nền vàng/xám. Chặn mẫu số để vùng hình in tối lớn
     # không bị coi hoàn toàn là nền và biến thành trắng. Đổi lại, bóng rất đậm còn sót.
-    channels = 1 if bgr.ndim == 2 else 3
+    channels = 1 if small.ndim == 2 else 3
     paper = np.percentile(background.reshape(-1, channels), 90, axis=0).astype(np.float32)
     floor = np.maximum(paper * 0.55, 1.0)
-    if bgr.ndim == 2:
+    if channels == 1:
         floor = float(floor[0])
     background = cv2.resize(background, (w, h), interpolation=cv2.INTER_LINEAR)
     denominator = np.maximum(background.astype(np.float32), floor)
+    if bgr.ndim == 3 and channels == 1:
+        denominator = denominator[..., None]
     normalized = bgr.astype(np.float32) * 255.0 / denominator
     # Tăng nhẹ độ đậm của chữ, giữ điểm trắng cố định; không ngưỡng hoá chữ mờ.
     return np.clip(255.0 - 1.4 * (255.0 - normalized), 0, 255).astype(np.uint8)

@@ -1,0 +1,29 @@
+
+kiểm chéo 4 phần theo tài liệu (dev)
+  623 ảnh có giấy, 549 ảnh không có giấy, ROC AUC 0.994, AP 0.994
+  ngưỡng từ chối p < 0.17: từ chối đúng 92.0% ảnh không có giấy, từ chối nhầm 1.0% ảnh có giấy
+  ngưỡng cảnh báo p < 0.74: bắt được 97.3% ảnh không có giấy, cảnh báo nhầm 5.0% ảnh có giấy
+  chỉ dùng điểm của bộ dò: ROC AUC 0.986
+  riêng 61 ảnh âm thêm: từ chối 39.3%, cảnh báo 39.3%, nhận nhầm 21.3%
+  ROC AUC giữa ảnh có giấy và 61 ảnh âm thêm: bộ phân loại 0.957, chỉ điểm bộ dò 0.887
+
+hệ số (đặc trưng đã chuẩn hoá):
+  score         +3.33
+  border_sides  -2.13
+  out_ink       -0.48
+  in_ink        +0.44
+  in_L_std      -0.38
+  in_L          +0.34
+  in_white      -0.34
+  in_edges      -0.29
+  max_cos       -0.28
+  out_edges     -0.21
+  delta_e       +0.13
+  in_chroma     +0.06
+  area          -0.06
+
+độ nét (phương sai Laplacian) theo mức mờ sigma, trung vị: 0: 317, 1: 34, 2: 6, 3: 3, 4: 2
+ngưỡng mờ 16: ảnh gốc bị cảnh báo nhầm 5.4%; sigma 1 bị bắt 37.5%, sigma 2 bị bắt 93.8%, sigma 3 bị bắt 95.5%, sigma 4 bị bắt 97.3%
+so sánh: năng lượng tần số cao (FFT), cân bằng tốt nhất 85.1% so với phương sai Laplacian 95.1%
+
+không ghi mô hình (--no-save)

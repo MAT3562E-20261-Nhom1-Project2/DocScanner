@@ -1,0 +1,6 @@
+ĐANG DÙNG TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+
+TẬP TEST
+  305 ảnh có giấy, 243 ảnh không có giấy, ROC AUC 0.999, AP 0.999
+  ngưỡng từ chối p < 0.17: từ chối đúng 98.4% ảnh không có giấy, từ chối nhầm 0.7% ảnh có giấy
+  ngưỡng cảnh báo p < 0.74: bắt được 100.0% ảnh không có giấy, cảnh báo nhầm 5.6% ảnh có giấy

@@ -1,0 +1,10 @@
+ĐANG CHẠY TRÊN TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+
+48 ảnh, cách tính zhang, ghi vào outputs\scans_test
+
+đã nắn 48 ảnh
+tỉ lệ cạnh dài/cạnh ngắn (A4 thật = 1.414), càng nhỏ càng tốt:
+  naive  sai tỉ lệ trung bình  4.43%  trung vị  1.74%  | S1  1.0% S2 13.0% S3  1.0% S4  2.6%
+         CV trong tài liệu: handwritten 3.11%  printed_a4 5.56%  receipts 9.02%  textbook_pages 5.96%  | chung 5.91%
+  zhang  sai tỉ lệ trung bình  0.83%  trung vị  0.71%  | S1  1.3% S2  0.7% S3  0.8% S4  0.4%
+         CV trong tài liệu: handwritten 1.31%  printed_a4 0.71%  receipts 7.96%  textbook_pages 1.35%  | chung 2.83%

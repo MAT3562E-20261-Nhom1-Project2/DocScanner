@@ -1,0 +1,24 @@
+ĐANG DÙNG TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+513 ảnh, phương pháp: canny-contour, hough, detect, detect+subpix
+
+phương pháp         n   đạt %  IoU tb  IoU tv   góc %      JI  không ra     ms
+canny-contour     513    41.7   0.569   0.864    7.85   0.564       114      6
+hough             513    29.6   0.346   0.000    7.91   0.345       260     12
+detect            513    87.9   0.932   0.983    1.44   0.933         0    534
+detect+subpix     513    88.1   0.935   0.987    1.42   0.935         0    558
+
+tỉ lệ đạt (%) theo mức khó / nền
+                background01 background02 background03 background04 background05
+canny-contour           15.3         64.0         95.0          0.0          0.0
+hough                   17.6         48.0         57.5          0.0          0.0
+detect                 100.0         99.2         99.2         89.2          5.6
+detect+subpix          100.0         99.2        100.0         89.2          5.6
+
+tỉ lệ đạt (%) theo nhóm
+                   datasheet       letter     magazine        paper       patent          tax
+canny-contour           24.0         46.0         46.6         62.5         36.5         37.7
+hough                   44.8         28.7         26.1         37.5         22.4         15.6
+detect                  89.6         88.5         83.0         90.0         90.6         85.7
+detect+subpix           89.6         88.5         83.0         90.0         90.6         87.0
+
+ghi vào outputs\compare\smartdoc_test

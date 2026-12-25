@@ -1,0 +1,34 @@
+ĐANG DÙNG TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+
+selfcap test, bộ dò của dự án; trong ngoặc là khoảng tin cậy 95% theo tờ
+  tất cả                       48 ảnh  12 tờ   đạt  95.8%  [ 89.6; 100.0]   IoU 0.959
+  (canny-contour)              48 ảnh  12 tờ   đạt  43.8%  [ 27.1;  60.4]   IoU 0.745
+  (hough)                      48 ảnh  12 tờ   đạt  25.0%  [ 12.5;  37.5]   IoU 0.459
+  handwritten                  12 ảnh   3 tờ   đạt 100.0%  [ 29.2; 100.0]   IoU 0.979
+  printed_a4                   12 ảnh   3 tờ   đạt 100.0%  [ 29.2; 100.0]   IoU 0.984
+  receipts                     12 ảnh   3 tờ   đạt  91.7%  [ 75.0; 100.0]   IoU 0.954
+  textbook_pages               12 ảnh   3 tờ   đạt  91.7%  [ 75.0; 100.0]   IoU 0.918
+  diện tích 0-15%               8 ảnh   6 tờ   đạt  87.5%  [ 75.0; 100.0]   IoU 0.938
+  diện tích 15-30%             13 ảnh  10 tờ   đạt 100.0%  [ 69.2; 100.0]   IoU 0.979
+  diện tích 30-50%              8 ảnh   6 tờ   đạt 100.0%  [ 54.1; 100.0]   IoU 0.973
+  diện tích >= 50%             19 ảnh   9 tờ   đạt  94.7%  [ 85.0; 100.0]   IoU 0.947
+  độ nghiêng 0-10°             27 ảnh  12 tờ   đạt  96.3%  [ 88.0; 100.0]   IoU 0.960
+  độ nghiêng 10-20°            11 ảnh   8 tờ   đạt  90.9%  [ 78.6; 100.0]   IoU 0.949
+  độ nghiêng 20-30°             5 ảnh   5 tờ   đạt 100.0%  [ 47.8; 100.0]   IoU 0.974
+  độ nghiêng >= 30°             5 ảnh   5 tờ   đạt 100.0%  [ 47.8; 100.0]   IoU 0.954
+  đủ 4 góc trong khung         42 ảnh  12 tờ   đạt  97.6%  [ 92.7; 100.0]   IoU 0.971
+  có góc bị cắt                 6 ảnh   3 tờ   đạt  83.3%  [ 66.7; 100.0]   IoU 0.871
+    IoU chỉ trong khung hình: trung bình 0.878, đạt 83.3%
+    lỗi góc trung vị (% đường chéo): góc trong khung 1.14 (14 góc), góc ngoài khung 2.14 (10 góc); ảnh đủ 4 góc 0.31
+  thuộc tính theo mức: S1 diện tích tv 59%, nghiêng tv 7°; S2 diện tích tv 41%, nghiêng tv 28°; S3 diện tích tv 14%, nghiêng tv 8°; S4 diện tích tv 38%, nghiêng tv 10°
+
+smartdoc test, bộ dò của dự án; trong ngoặc là khoảng tin cậy 95% theo tờ
+  tất cả                      513 ảnh   6 tờ   đạt  87.9%  [ 85.5;  89.8]   IoU 0.932
+  (canny-contour)             513 ảnh   6 tờ   đạt  41.7%  [ 32.9;  51.5]   IoU 0.569
+  (hough)                     513 ảnh   6 tờ   đạt  29.6%  [ 22.3;  37.6]   IoU 0.346
+  diện tích 0-15%             413 ảnh   6 tờ   đạt  86.2%  [ 83.5;  88.3]   IoU 0.922
+  diện tích 15-30%            100 ảnh   6 tờ   đạt  95.0%  [ 88.5;  98.9]   IoU 0.974
+  độ nghiêng 10-20°            45 ảnh   6 tờ   đạt  91.1%  [ 71.0; 100.0]   IoU 0.973
+  độ nghiêng 20-30°           314 ảnh   6 tờ   đạt  85.0%  [ 81.3;  88.1]   IoU 0.919
+  độ nghiêng >= 30°           154 ảnh   6 tờ   đạt  92.9%  [ 90.0;  95.4]   IoU 0.948
+  đủ 4 góc trong khung        513 ảnh   6 tờ   đạt  87.9%  [ 85.5;  89.8]   IoU 0.932

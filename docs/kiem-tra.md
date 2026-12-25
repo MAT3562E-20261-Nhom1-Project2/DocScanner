@@ -51,24 +51,30 @@ Ngoài ra ảnh có góc nằm ngoài khung (tờ giấy bị cắt) bị cảnh
 ### Kết quả trên tập dev
 
 ```bash
-python scripts/train_quality.py --extra-negatives <thư mục ảnh không có giấy>
+python scripts/train_quality.py --no-save                                     # ảnh âm cắt từ nền
+python scripts/train_quality.py --extra-negatives <thư mục ảnh không có giấy>   # thêm ảnh âm khác loại
 ```
 
-Kiểm chéo 4 phần chia theo tài liệu (mỗi ảnh âm thêm là một nhóm), 623 ảnh có giấy và 549 ảnh
-không có giấy:
+Kiểm chéo 4 phần chia theo tài liệu (mỗi ảnh âm thêm là một nhóm), 623 ảnh có giấy. Hàng đầu chỉ dùng
+ảnh âm cắt từ hai bộ dữ liệu công khai nên chạy lại được; 61 ảnh khác loại không phân phối kèm repo.
 
-| | |
-|---|---:|
-| ROC AUC | 0.995 |
-| ngưỡng từ chối (`p_doc` < 0.14): từ chối đúng ảnh không có giấy | 92.3% |
-| từ chối nhầm ảnh có giấy | 1.0% |
-| ngưỡng cảnh báo (`p_doc` < 0.73): bắt được ảnh không có giấy | 98.0% |
-| cảnh báo nhầm ảnh có giấy | 5.0% |
-| riêng 61 ảnh khác loại: từ chối / cảnh báo / nhận nhầm | 42.6% / 41.0% / 16.4% |
+| ảnh âm | số ảnh | ROC AUC | AUC chỉ dùng điểm bộ dò | từ chối đúng / nhầm | cảnh báo đúng / nhầm |
+|---|---:|---:|---:|---:|---:|
+| chỉ dải nền cắt từ ảnh | 488 | 0.999 | 0.999 | 99.2% / 0.6% | 99.4% / 2.2% |
+| dải nền và 61 ảnh khác loại | 549 | 0.994 | 0.986 | 92.0% / 1.0% | 97.3% / 5.0% |
+| riêng 61 ảnh khác loại | 61 | 0.957 | 0.887 | 39.3% / 1.0% | 78.7% / 5.0% |
 
-Hai đặc trưng nặng ký nhất là điểm của bộ dò (hệ số +3.2) và số cạnh nằm dọc mép ảnh (-2.2).
-Ảnh khác loại khó hơn hẳn nền cắt từ ảnh chụp giấy: hạt, đồng xu, vân tay trên nền trắng trông
-giống một tờ giấy có chữ, nên phần lớn chỉ bị cảnh báo chứ không bị từ chối.
+- Mô hình trong `src/quality_model.json` là mô hình ở hàng thứ hai, ngưỡng từ chối `p_doc` < 0.17,
+  ngưỡng cảnh báo `p_doc` < 0.74.
+- Với dải nền, riêng điểm của bộ dò đã đủ để tách. Bộ phân loại chỉ có ích thêm ở ảnh khác loại: AUC
+  tăng từ 0.887 lên 0.957.
+- Ảnh khác loại vẫn khó: hạt, đồng xu, vân tay trên nền trắng trông giống một tờ giấy có chữ, nên
+  39.3% bị từ chối, 39.3% bị cảnh báo và 21.3% bị nhận nhầm.
+- Hai đặc trưng có hệ số lớn nhất là điểm của bộ dò (+3.3) và số cạnh nằm dọc mép ảnh (-2.1).
+- `--roc <file.csv>` ghi các điểm của đường ROC và precision-recall; bản đã chạy ở `results/dev/`.
+
+Trên tập test (305 ảnh có giấy, 243 dải nền): AUC 0.999, từ chối đúng 98.4%, từ chối nhầm 0.7%, cảnh
+báo đúng 100.0%, cảnh báo nhầm 5.6%.
 
 Độ nét theo mức làm mờ Gauss (trung vị phương sai Laplacian trên 112 ảnh dev):
 
@@ -104,4 +110,5 @@ Tuỳ chọn:
 - `--no-orient`: không xoay về chiều đọc.
 - `--snap`: khớp tỉ lệ về họ khổ giấy chuẩn nếu lệch dưới 2%, xem `docs/warp.md`.
 - `--paper A4 --dpi 200`: tờ khớp được họ khổ thì ảnh ra đúng kích thước khổ giấy đó ở dpi đã chọn.
+- `--shared-focal`: ước lượng một tiêu cự chung từ mọi ảnh trong thư mục (cần ít nhất 20 ảnh cùng máy), xem `docs/warp.md`.
 - `--workers`: số tiến trình chạy song song.

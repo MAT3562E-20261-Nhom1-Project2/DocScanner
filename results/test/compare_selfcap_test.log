@@ -1,0 +1,24 @@
+ĐANG DÙNG TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+48 ảnh, phương pháp: canny-contour, hough, detect, detect+subpix
+
+phương pháp         n   đạt %  IoU tb  IoU tv   góc %      JI  không ra     ms
+canny-contour      48    43.8   0.745   0.863    5.70     nan         3      7
+hough              48    25.0   0.459   0.411   14.14     nan         7     16
+detect             48    95.8   0.959   0.978    1.03     nan         0    554
+detect+subpix      48    95.8   0.959   0.976    1.03     nan         0    532
+
+tỉ lệ đạt (%) theo mức khó / nền
+                          S1           S2           S3           S4
+canny-contour           58.3         50.0         41.7         25.0
+hough                   41.7         25.0         16.7         16.7
+detect                 100.0        100.0        100.0         83.3
+detect+subpix          100.0        100.0        100.0         83.3
+
+tỉ lệ đạt (%) theo nhóm
+                 handwritten   printed_a4     receipts textbook_pag
+canny-contour           41.7         83.3         33.3         16.7
+hough                   41.7          8.3         41.7          8.3
+detect                 100.0        100.0         91.7         91.7
+detect+subpix          100.0        100.0         91.7         91.7
+
+ghi vào outputs\compare\selfcap_test

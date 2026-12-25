@@ -15,18 +15,21 @@ nắn, làm sạch. Các bước thêm bật bằng tham số:
     snap=True        khớp tỉ lệ về họ khổ giấy chuẩn nếu đủ gần (src/papersize.py)
     paper="A4", dpi  ảnh ra đúng kích thước khổ giấy ở dpi cho trước (ngầm bật snap)
     check=True       kiểm tra có tờ giấy và độ nét (src/quality.py)
+    focal=f          tiêu cự (theo cạnh dài ảnh) khi khôi phục tỉ lệ, ví dụ tiêu cự chung của
+                     nhiều ảnh cùng máy (src.warp.pooled_focal); mặc định PRIOR_F
+    found=(corners, score)  dùng lại kết quả detect_with_score đã có, khỏi dò lại
 """
 import cv2
 
 from src.detect import detect_with_score
 from src.enhance import enhance
-from src.warp import aspect_ratio, warp
+from src.warp import PRIOR_F, aspect_ratio, warp
 
 
 def scan(bgr, method="normalize", orient=False, snap=False, paper=None, dpi=300, check=False,
-         subpix=True):
+         subpix=True, focal=PRIOR_F, found=None):
     """Chạy cả pipeline trên một ảnh BGR. method là cách làm sạch, xem src/enhance.py."""
-    corners, score = detect_with_score(bgr)
+    corners, score = detect_with_score(bgr) if found is None else found
     if corners is not None and subpix:
         from src.subpix import refine_edges
         corners = refine_edges(bgr, corners)
@@ -38,12 +41,10 @@ def scan(bgr, method="normalize", orient=False, snap=False, paper=None, dpi=300,
             out["check"] = run_check(bgr, None, 0.0)
         return out
 
-    ratio = None
+    ratio = aspect_ratio(corners, bgr.shape, focal)
     if snap or paper:
         from src.papersize import snap_ratio
-        out["paper"], snapped = snap_ratio(aspect_ratio(corners, bgr.shape))
-        if out["paper"]:
-            ratio = snapped
+        out["paper"], ratio = snap_ratio(ratio)      # không khớp khổ nào thì ratio giữ nguyên
     warped = warp(bgr, corners, ratio=ratio)
 
     if orient:

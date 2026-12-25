@@ -2,6 +2,7 @@
 
     python scripts/train_quality.py                   # huấn luyện trên dev, ghi src/quality_model.json
     python scripts/train_quality.py --split test      # chỉ đánh giá mô hình đã lưu trên test
+    python scripts/train_quality.py --no-save         # chỉ kiểm chéo trên dev, không ghi mô hình
     python scripts/train_quality.py --negatives <thư mục>   # tỉ lệ từ chối trên ảnh không có giấy
 
 Mẫu dương: ảnh có tờ giấy (ảnh tự chụp và một phần khung hình SmartDoc).
@@ -23,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 from sklearn.model_selection import GroupKFold
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -33,6 +34,7 @@ from src.quality import FEATURES, MODEL, check, doc_features, high_freq_ratio, p
 from src.warp import warp  # noqa: E402
 
 BLUR_SIGMAS = (0, 1, 2, 3, 4)
+ROC = Path(__file__).resolve().parents[1] / "outputs" / "quality_roc_dev.csv"
 
 
 def background_crop(img, corners, min_side=300, margin=0.03):
@@ -111,7 +113,8 @@ def matrix(feats):
 
 def report(y, p, reject, warn):
     pos, neg = p[y == 1], p[y == 0]
-    print(f"  {len(pos)} ảnh có giấy, {len(neg)} ảnh không có giấy, ROC AUC {roc_auc_score(y, p):.3f}")
+    print(f"  {len(pos)} ảnh có giấy, {len(neg)} ảnh không có giấy, ROC AUC {roc_auc_score(y, p):.3f}, "
+          f"AP {average_precision_score(y, p):.3f}")
     print(f"  ngưỡng từ chối p < {reject:.2f}: từ chối đúng {np.mean(neg < reject):.1%} ảnh không có giấy, "
           f"từ chối nhầm {np.mean(pos < reject):.1%} ảnh có giấy")
     print(f"  ngưỡng cảnh báo p < {warn:.2f}: bắt được {np.mean(neg < warn):.1%} ảnh không có giấy, "
@@ -126,6 +129,8 @@ def main():
                     help="chỉ đánh giá mô hình đã lưu trên mọi ảnh trong thư mục này (không có giấy)")
     ap.add_argument("--extra-negatives", type=Path, default=None,
                     help="thêm mọi ảnh trong thư mục này làm mẫu âm (ảnh nguyên, không cắt)")
+    ap.add_argument("--no-save", action="store_true", help="không ghi src/quality_model.json")
+    ap.add_argument("--roc", type=Path, default=ROC, help="nơi ghi điểm của đường ROC (chỉ trên dev)")
     ap.add_argument("--workers", type=int, default=None)
     args = ap.parse_args()
 
@@ -166,11 +171,26 @@ def main():
     warn = float(max(reject, min(0.8, pos[int(0.05 * len(pos))])))
     print("\nkiểm chéo 4 phần theo tài liệu (dev)")
     report(y, p_cv, reject, warn)
+    score = X[:, FEATURES.index("score")]
+    print(f"  chỉ dùng điểm của bộ dò: ROC AUC {roc_auc_score(y, score):.3f}")
+    # Đường ROC của bộ phân loại và của riêng điểm bộ dò, để vẽ hình.
+    args.roc.parent.mkdir(parents=True, exist_ok=True)
+    with args.roc.open("w", encoding="utf-8", newline="\n") as f:
+        f.write("curve,fpr,tpr,threshold,precision\n")
+        n_pos, n_neg = int((y == 1).sum()), int((y == 0).sum())
+        for name, v in (("logistic", p_cv), ("score", score)):
+            for a, b, t in zip(*roc_curve(y, v)):
+                tp, fp = b * n_pos, a * n_neg
+                prec = tp / (tp + fp) if tp + fp else 1.0
+                f.write(f"{name},{a:.5f},{b:.5f},{t:.5f},{prec:.5f}\n")
     ext = np.array([str(x).startswith("extra:") for x in g])
     if ext.any():
         pe = p_cv[ext]
         print(f"  riêng {ext.sum()} ảnh âm thêm: từ chối {np.mean(pe < reject):.1%}, "
               f"cảnh báo {np.mean((pe >= reject) & (pe < warn)):.1%}, nhận nhầm {np.mean(pe >= warn):.1%}")
+        part = ext | (y == 1)
+        print(f"  ROC AUC giữa ảnh có giấy và {ext.sum()} ảnh âm thêm: bộ phân loại "
+              f"{roc_auc_score(y[part], p_cv[part]):.3f}, chỉ điểm bộ dò {roc_auc_score(y[part], score[part]):.3f}")
 
     mu, sd = X.mean(0), X.std(0) + 1e-9
     clf = LogisticRegression(C=1.0, max_iter=2000).fit((X - mu) / sd, y)
@@ -203,6 +223,9 @@ def main():
              "reject_below": round(reject, 3), "warn_below": round(warn, 3),
              "blur_below": round(blur_below, 1),
              "note": "Huấn luyện bằng scripts/train_quality.py trên tập dev."}
+    if args.no_save:
+        print("\nkhông ghi mô hình (--no-save)")
+        return 0
     MODEL.write_text(json.dumps(model, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
     print(f"\nghi {MODEL}")
     return 0

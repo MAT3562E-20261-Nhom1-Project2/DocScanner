@@ -9,6 +9,10 @@ chiều đọc, làm sạch, kiểm tra. Ghi:
     <out>/log.csv                     mỗi ảnh một dòng: trạng thái, lý do, góc, thời gian
     <out>/can_xem_lai.txt             các ảnh cảnh báo hoặc bị từ chối, để người dùng xem lại
     <out>/<pdf>                       các trang ok và cảnh báo, theo thứ tự tên file (--pdf)
+
+--shared-focal: khi cả thư mục chụp bằng một máy và không zoom, dò góc mọi ảnh trước rồi ước
+lượng một tiêu cự chung (src.warp.pooled_focal) để khôi phục tỉ lệ, thay cho tiêu cự mặc định
+0,75. Cần ít nhất MIN_SHARED ảnh dò được giấy; ít hơn thì vẫn dùng mặc định.
 """
 import argparse
 import csv
@@ -25,9 +29,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.common import utf8_output  # noqa: E402
 from src.enhance import METHODS  # noqa: E402
 from src.papersize import SIZES_MM  # noqa: E402
+from src.detect import detect_with_score  # noqa: E402
 from src.scan import scan  # noqa: E402
+from src.warp import PRIOR_F, pooled_focal  # noqa: E402
 
 EXTS = {".jpg", ".jpeg", ".png"}
+MIN_SHARED = 20
 _opts = {}
 
 
@@ -43,7 +50,17 @@ def _imread_unicode(path):
         return None
 
 
-def process(rel):
+def locate(rel):
+    """Chỉ dò góc: (file, corners, score, (cao, rộng))."""
+    bgr = _imread_unicode(Path(_opts["src"]) / rel)
+    if bgr is None:
+        return rel, None, 0.0, None
+    corners, score = detect_with_score(bgr)
+    return rel, corners, score, bgr.shape[:2]
+
+
+def process(task):
+    rel, found, focal = task
     o = _opts
     src = Path(o["src"]) / rel
     t0 = time.perf_counter()
@@ -54,7 +71,7 @@ def process(rel):
         row["reasons"] = "không đọc được ảnh"
         return row
     out = scan(bgr, o["method"], orient=o["orient"], snap=o["snap"], paper=o["paper"],
-               dpi=o["dpi"], check=True)
+               dpi=o["dpi"], check=True, focal=focal, found=found)
     chk = out["check"]
     row.update(status=chk["status"], reasons="; ".join(chk["reasons"]),
                p_doc=f"{chk['p_doc']:.3f}",
@@ -106,6 +123,8 @@ def main():
                     help="ảnh ra đúng kích thước khổ giấy này (chỉ với tờ khớp được họ khổ)")
     ap.add_argument("--dpi", type=int, default=200, help="độ phân giải khi dùng --paper và trong PDF")
     ap.add_argument("--pdf", default=None, help="tên file PDF gộp các trang (trong thư mục ra)")
+    ap.add_argument("--shared-focal", action="store_true",
+                    help="ước lượng một tiêu cự chung cho cả thư mục (ảnh chụp cùng một máy)")
     ap.add_argument("--workers", type=int, default=1)
     args = ap.parse_args()
 
@@ -122,15 +141,25 @@ def main():
 
     print(f"{len(files)} ảnh")
     t0 = time.perf_counter()
-    if args.workers > 1:
-        with Pool(args.workers, initializer=_init, initargs=(opts,)) as pool:
-            rows = pool.map(process, files, chunksize=1)
-    else:
-        _init(opts)
-        rows = []
-        for i, f in enumerate(files, 1):
-            rows.append(process(f))
-            print(f"  {i}/{len(files)} {f}: {rows[-1]['status']}", flush=True)
+    pool = Pool(args.workers, initializer=_init, initargs=(opts,)) if args.workers > 1 else None
+    _init(opts)
+    run = (lambda fn, xs: pool.imap(fn, xs)) if pool else map
+    tasks = [(f, None, PRIOR_F) for f in files]
+    if args.shared_focal:
+        found = list(run(locate, files))
+        views = [(c, shape) for _, c, _, shape in found if c is not None]
+        focal = pooled_focal(views) if len(views) >= MIN_SHARED else PRIOR_F
+        print(f"tiêu cự chung: {focal:.2f}" if len(views) >= MIN_SHARED else
+              f"chỉ {len(views)} ảnh dò được giấy, cần {MIN_SHARED}: dùng tiêu cự mặc định {PRIOR_F}")
+        tasks = [(f, None if shape is None else (c, s), focal) for f, c, s, shape in found]
+    rows = []
+    for i, r in enumerate(run(process, tasks), 1):
+        rows.append(r)
+        if pool is None:
+            print(f"  {i}/{len(files)} {r['file']}: {r['status']}", flush=True)
+    if pool:
+        pool.close()
+        pool.join()
 
     with open(args.out / "log.csv", "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))

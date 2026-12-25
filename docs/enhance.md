@@ -135,19 +135,65 @@ Cả pipeline (góc bộ dò, tinh chỉnh không bật, tự xoay chiều đọ
 | cách | CER | WER | S1 | S2 | S3 | S4 | A4 in | hoá đơn |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | ảnh chụp gốc, chưa nắn | 55.9% | 62.6% | 11.0% | 75.9% | 49.3% | 87.3% | 49.9% | 67.9% |
-| đã nắn, chưa làm sạch | 37.6% | 50.4% | 15.5% | 18.0% | 58.6% | 58.4% | 26.4% | 60.0% |
-| `normalize` | 20.1% | 35.5% | 13.2% | 15.3% | 22.8% | 29.3% | 8.8% | 42.9% |
-| `normalize_gray` | 19.4% | 34.7% | 12.5% | 14.6% | 22.1% | 28.5% | 8.8% | 40.7% |
-| `adaptive` | 32.7% | 56.4% | 20.8% | 27.6% | 34.4% | 48.0% | 21.6% | 54.9% |
-| `sauvola` | 32.4% | 51.2% | 18.4% | 21.5% | 33.9% | 55.8% | 23.8% | 49.7% |
-| `normalize_otsu` | 26.9% | 48.7% | 16.2% | 18.8% | 31.2% | 41.3% | 16.2% | 48.4% |
-| `auto` | 19.4% | 34.7% | 12.5% | 14.6% | 22.1% | 28.5% | 8.8% | 40.7% |
+| đã nắn, chưa làm sạch | 36.9% | 50.7% | 14.7% | 18.9% | 56.2% | 57.8% | 25.6% | 59.7% |
+| `normalize` | 21.2% | 36.1% | 14.3% | 15.4% | 24.4% | 30.7% | 9.1% | 45.3% |
+| `normalize_gray` | 20.2% | 35.4% | 13.9% | 15.3% | 22.4% | 29.2% | 9.1% | 42.4% |
+| `adaptive` | 32.0% | 56.5% | 18.7% | 27.7% | 32.2% | 49.4% | 21.6% | 52.9% |
+| `sauvola` | 32.6% | 51.2% | 18.4% | 22.7% | 34.6% | 54.7% | 24.3% | 49.3% |
+| `normalize_otsu` | 26.2% | 47.6% | 15.7% | 18.2% | 30.0% | 40.9% | 16.0% | 46.6% |
+| `auto` | 20.2% | 35.5% | 14.1% | 15.3% | 22.4% | 29.2% | 9.1% | 42.4% |
 
-- Với A4 in, cả pipeline đạt CER 8.8%, ngang góc nhãn.
-- Hoá đơn kém đi nhiều (13.9% lên 40.7%) gần như chỉ vì một tờ: hoá đơn D15 in toàn chữ hoa và
+- Với A4 in, cả pipeline đạt CER 9.1%, ngang góc nhãn (10.1%).
+- Hoá đơn kém đi nhiều (13.9% lên 42.4%) gần như chỉ vì một tờ: hoá đơn D15 in toàn chữ hoa và
   chữ số, không có nét lên/xuống để phân biệt xuôi ngược, lại có các dòng gạch dưới (`$____`)
   nằm dưới chữ, nên cả hai cách xoay đều đoán ngược 180 độ ở cả 4 ảnh và Tesseract đọc hỏng gần
   hết trang (CER 95-98%). Bộ dò vẫn đúng ở cả 4 ảnh (IoU >= 0.97).
+
+## Đo trên ảnh tổng hợp có đáp án
+
+OCR chỉ cho biết chữ có đọc được không. `scripts/enhance_quality.py` đo trực tiếp: lấy 24 ảnh gốc của
+SmartDoc dev, nhân với trường sáng có bóng đổ mép mềm (chỗ tối nhất còn 75%, 55% hoặc 38% độ sáng),
+nhân màu đèn (trắng hoặc vàng), làm mờ nhẹ, thêm nhiễu Gauss σ = 4, rồi làm sạch và so với ảnh gốc.
+
+```bash
+python scripts/enhance_quality.py
+```
+
+- *nền*: độ lệch chuẩn mức xám của vùng nền (càng nhỏ càng đều);
+- *tương phản* giữa nét và nền; *giữ nét* và *nét đúng*: recall và precision của điểm mực sau khi
+  ngưỡng Otsu; *F* là trung bình điều hoà của hai số đó, ba cột cuối tách theo mức bóng.
+
+| cách | nền | tương phản | giữ nét | nét đúng | F | F bóng nhẹ | F bóng vừa | F bóng nặng |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| không làm sạch | 42.4 | 0.46 | 99.4% | 45.3% | 55.7% | 82.4% | 43.6% | 41.2% |
+| `normalize` | 21.6 | 0.79 | 98.5% | 81.7% | 84.8% | 99.1% | 99.1% | 56.3% |
+| chia chung một nền (độ sáng) | 20.6 | 0.78 | 98.4% | 82.3% | 85.2% | 99.0% | 99.0% | 57.6% |
+| `normalize_gray` | 21.7 | 0.80 | 98.4% | 81.8% | 84.7% | 99.0% | 99.0% | 56.2% |
+| `clahe` | 37.8 | 0.50 | 99.6% | 51.7% | 62.0% | 89.8% | 52.6% | 43.6% |
+| `otsu` | 91.7 | 0.63 | 99.4% | 45.3% | 55.7% | 82.4% | 43.6% | 41.2% |
+| `adaptive` | 17.4 | 0.95 | 95.1% | 94.3% | 94.4% | 94.6% | 94.3% | 94.5% |
+| `sauvola` | 0.0 | 0.96 | 96.0% | 99.1% | 97.3% | 97.3% | 97.3% | 97.3% |
+| `clahe_otsu` | 83.2 | 0.71 | 99.5% | 53.4% | 63.2% | 91.8% | 54.3% | 43.7% |
+| `normalize_otsu` | 29.5 | 0.88 | 98.4% | 81.8% | 84.7% | 99.0% | 99.0% | 56.2% |
+| `normalize_sauvola` | 1.3 | 0.97 | 97.4% | 98.2% | 97.7% | 97.7% | 97.9% | 97.5% |
+
+- Chuẩn hoá nền đạt F 99% khi bóng nhẹ và vừa, nhưng còn 56% khi bóng nặng: chỗ tối nhất nằm dưới
+  sàn 55% của mẫu số nên bóng không được khử hết và bị ngưỡng thành mực.
+- Các cách ngưỡng cục bộ (Sauvola, adaptive) ít phụ thuộc mức bóng (F 94-98%), nhưng OCR trên ảnh
+  thật lại kém hơn vì ảnh thật có nét mờ mà nhị phân hoá làm đứt.
+
+Độ giữ màu, Delta E CIE76 trung bình ở các điểm có màu của 4 ảnh gốc có màu (càng nhỏ càng giống):
+
+| cách | đèn trắng | đèn vàng |
+|---|---:|---:|
+| không làm sạch | 16.4 | 18.7 |
+| `normalize` | 28.2 | 28.4 |
+| chia chung một nền (độ sáng) | 30.8 | 36.1 |
+| `clahe` | 15.5 | 16.6 |
+
+`normalize` làm lệch màu hình in nhiều hơn cả khi không làm sạch (28.2 so với 16.4), vì mảng màu lớn
+bị coi là nền và bị chia cho chính nó, và vì bước tăng tương phản. Chia riêng từng kênh khử được ám
+vàng (28.4 so với 36.1 khi chia chung một nền). Trang cần giữ đúng màu hình in thì nên dùng ảnh đã nắn.
 
 ## Chế độ `auto`
 
@@ -185,6 +231,6 @@ Kiểm thử chạy trên ảnh tổng hợp nên không cần dữ liệu. Các
 - Chỉ giảm **bóng** và ám màu. Không xoá vật đè lên giấy (tay, bút), không phục dựng chữ bị che.
 - Chữ nhoè, cháy sáng hay quá mờ không tự có lại thông tin. Ở độ phân giải thấp, `adaptive` còn làm mất nét.
 - Nếp gấp, vân giấy và chữ hằn mặt sau có thể bị tăng tương phản cùng với chữ thật.
-- Chia nền làm đổi sắc độ hình in. Sàn mẫu số chỉ hạn chế được, không bảo đảm giữ màu gốc.
+- Chia nền làm đổi sắc độ hình in (số đo ở mục "Đo trên ảnh tổng hợp có đáp án"). Sàn mẫu số chỉ hạn chế được, và cũng làm bóng rất đậm không được khử hết.
 - Không sửa độ cong giấy. Xoay chiều đọc là bước riêng (`src/orient.py`, xem `docs/warp.md`).
 - Văn bản chuẩn cho OCR chỉ có ở tập dev; tập test chưa có nên chưa đo CER trên test.

@@ -1,0 +1,11 @@
+ĐANG DÙNG TẬP TEST. Chỉ dùng ở lần đo cuối cùng.
+103 ảnh x 4 hướng
+
+ngang/dọc đúng (hồ sơ chiếu): 99.0%
+xuôi/ngược đúng khi đã biết ngang/dọc, profile: 78.6%
+xuôi/ngược đúng khi đã biết ngang/dọc, hog: 86.4%
+
+cách          đúng 4 hướng    datasheet       letter     magazine        paper       patent          tax
+profile              78.2%        92.5%        91.2%        86.1%        81.2%        76.5%        33.3%
+hog                  85.9%        92.5%       100.0%        91.7%        75.0%        79.4%        73.3%
+tesseract             1.7%         7.5%         0.0%         0.0%         0.0%         1.5%         0.0%
